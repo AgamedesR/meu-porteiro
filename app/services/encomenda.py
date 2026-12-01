@@ -1,0 +1,50 @@
+"""Regras de negócio da encomenda."""
+import secrets
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.exceptions import Conflito, NaoEncontrado
+from app.models.encomenda import Encomenda
+from app.models.morador import Morador
+from app.models.unidade import Unidade
+
+# Uma encomenda está "aberta" enquanto ainda não foi retirada
+STATUS_ABERTOS = ("recebida", "avisada")
+TENTATIVAS_DE_CODIGO = 20
+
+
+def gerar_codigo_retirada(db: Session, condominio_id: int) -> str:
+    """Sorteia um código de 4 dígitos que nenhuma encomenda aberta do
+    condomínio esteja usando.
+    """
+    for _ in range(TENTATIVAS_DE_CODIGO):
+        # secrets sorteia de forma imprevisível; o random comum não serve aqui
+        codigo = f"{secrets.randbelow(10000):04d}"
+        em_uso = db.scalar(
+            select(Encomenda.id).where(
+                Encomenda.condominio_id == condominio_id,
+                Encomenda.codigo_retirada == codigo,
+                Encomenda.status.in_(STATUS_ABERTOS),
+            )
+        )
+        if em_uso is None:
+            return codigo
+    # Só chega aqui se quase todos os 10 mil códigos estiverem em uso
+    raise Conflito("Não há códigos de retirada livres neste condomínio")
+
+
+def _exigir_unidade(db: Session, condominio_id: int, unidade_id: int) -> None:
+    """Levanta erro se a unidade não existir ou for de outro condomínio."""
+    unidade = db.get(Unidade, unidade_id)
+    # A mesma mensagem para "não existe" e "é de outro condomínio": quem
+    # tenta adivinhar ids não descobre quais unidades existem em outros prédios
+    if unidade is None or unidade.condominio_id != condominio_id:
+        raise NaoEncontrado("Unidade não encontrada neste condomínio")
+
+
+def _exigir_destinatario(db: Session, unidade_id: int, destinatario_id: int) -> None:
+    """Levanta erro se o morador não for ativo e da unidade informada."""
+    morador = db.get(Morador, destinatario_id)
+    if morador is None or morador.unidade_id != unidade_id or not morador.ativo:
+        raise NaoEncontrado("Destinatário não encontrado nesta unidade")
