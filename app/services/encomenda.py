@@ -8,6 +8,8 @@ from app.exceptions import Conflito, NaoEncontrado
 from app.models.encomenda import Encomenda
 from app.models.morador import Morador
 from app.models.unidade import Unidade
+from app.schemas.encomenda import EncomendaCriar
+from app.services.comum import exigir_condominio
 
 # Uma encomenda está "aberta" enquanto ainda não foi retirada
 STATUS_ABERTOS = ("recebida", "avisada")
@@ -48,3 +50,32 @@ def _exigir_destinatario(db: Session, unidade_id: int, destinatario_id: int) -> 
     morador = db.get(Morador, destinatario_id)
     if morador is None or morador.unidade_id != unidade_id or not morador.ativo:
         raise NaoEncontrado("Destinatário não encontrado nesta unidade")
+
+def registrar_encomenda(
+    db: Session, condominio_id: int, dados: EncomendaCriar
+) -> Encomenda:
+    """Registra a chegada de uma encomenda e gera o código de retirada.
+
+    Todas as conferências vêm antes de qualquer gravação: se uma falhar,
+    nada é salvo.
+    """
+    exigir_condominio(db, condominio_id)
+    _exigir_unidade(db, condominio_id, dados.unidade_id)
+    # "is not None" e não "if dados.destinatario_id": o destinatário é
+    # opcional, e só conferimos quando ele foi informado
+    if dados.destinatario_id is not None:
+        _exigir_destinatario(db, dados.unidade_id, dados.destinatario_id)
+
+    encomenda = Encomenda(
+        condominio_id=condominio_id,
+        unidade_id=dados.unidade_id,
+        destinatario_id=dados.destinatario_id,
+        destinatario_nome=dados.destinatario_nome,
+        transportadora=dados.transportadora,
+        observacao=dados.observacao,
+        codigo_retirada=gerar_codigo_retirada(db, condominio_id),
+    )
+    db.add(encomenda)
+    db.commit()
+    db.refresh(encomenda)
+    return encomenda
