@@ -103,13 +103,12 @@ def listar_encomendas(
     return list(db.scalars(consulta))
 
 
-def buscar_aberta_por_codigo(
+def encomenda_aberta_por_codigo(
     db: Session, condominio_id: int, codigo: str
-) -> EncomendaConferencia:
-    """Encontra a encomenda aberta com esse código, para o porteiro conferir.
+) -> Encomenda:
+    """Devolve a encomenda aberta do condomínio com esse código.
 
-    Só enxerga encomendas abertas do próprio condomínio: um código já
-    retirado, ou de outro prédio, é tratado como inexistente.
+    Usada tanto na conferência quanto na confirmação da retirada.
     """
     exigir_condominio(db, condominio_id)
     encomenda = db.scalar(
@@ -122,6 +121,18 @@ def buscar_aberta_por_codigo(
     if encomenda is None:
         # Mesma mensagem para código errado, já retirado ou de outro prédio
         raise NaoEncontrado("Código de retirada não encontrado")
+    return encomenda
+
+
+def buscar_aberta_por_codigo(
+    db: Session, condominio_id: int, codigo: str
+) -> EncomendaConferencia:
+    """Monta o que o porteiro vê ao digitar um código de retirada.
+
+    Só enxerga encomendas abertas do próprio condomínio: um código já
+    retirado, ou de outro prédio, é tratado como inexistente.
+    """
+    encomenda = encomenda_aberta_por_codigo(db, condominio_id, codigo)
 
     unidade = encomenda.unidade
     # Prefere o nome cadastrado do morador; senão, o texto da etiqueta
