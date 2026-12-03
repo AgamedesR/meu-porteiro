@@ -34,3 +34,27 @@ class EncomendaLer(BaseModel):
     codigo_retirada: str
     recebida_em: datetime
     avisada_em: datetime | None
+
+
+class MoradorResumo(BaseModel):
+    """Só o necessário sobre um morador para o porteiro conferir quem retira."""
+
+    id: int
+    nome: str
+
+
+class EncomendaConferencia(BaseModel):
+    """O que o porteiro vê ao digitar um código de retirada.
+
+    Mostra o apartamento e os moradores ativos, sem telefones: o porteiro
+    só precisa disso para conferir quem está retirando.
+    """
+
+    id: int
+    andar: int
+    numero: str
+    destinatario: str | None
+    transportadora: str | None
+    observacao: str | None
+    recebida_em: datetime
+    moradores: list[MoradorResumo]

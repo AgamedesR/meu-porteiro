@@ -8,7 +8,7 @@ from app.exceptions import Conflito, NaoEncontrado
 from app.models.encomenda import Encomenda
 from app.models.morador import Morador
 from app.models.unidade import Unidade
-from app.schemas.encomenda import EncomendaCriar
+from app.schemas.encomenda import EncomendaConferencia, EncomendaCriar, MoradorResumo
 from app.services.comum import exigir_condominio
 
 # Uma encomenda está "aberta" enquanto ainda não foi retirada
@@ -101,3 +101,44 @@ def listar_encomendas(
     if apenas_abertas:
         consulta = consulta.where(Encomenda.status.in_(STATUS_ABERTOS))
     return list(db.scalars(consulta))
+
+
+def buscar_aberta_por_codigo(
+    db: Session, condominio_id: int, codigo: str
+) -> EncomendaConferencia:
+    """Encontra a encomenda aberta com esse código, para o porteiro conferir.
+
+    Só enxerga encomendas abertas do próprio condomínio: um código já
+    retirado, ou de outro prédio, é tratado como inexistente.
+    """
+    exigir_condominio(db, condominio_id)
+    encomenda = db.scalar(
+        select(Encomenda).where(
+            Encomenda.condominio_id == condominio_id,
+            Encomenda.codigo_retirada == codigo,
+            Encomenda.status.in_(STATUS_ABERTOS),
+        )
+    )
+    if encomenda is None:
+        # Mesma mensagem para código errado, já retirado ou de outro prédio
+        raise NaoEncontrado("Código de retirada não encontrado")
+
+    unidade = encomenda.unidade
+    # Prefere o nome cadastrado do morador; senão, o texto da etiqueta
+    if encomenda.destinatario is not None:
+        destinatario = encomenda.destinatario.nome
+    else:
+        destinatario = encomenda.destinatario_nome
+
+    # Só os moradores ativos, em ordem alfabética
+    ativos = sorted((m for m in unidade.moradores if m.ativo), key=lambda m: m.nome)
+    return EncomendaConferencia(
+        id=encomenda.id,
+        andar=unidade.andar,
+        numero=unidade.numero,
+        destinatario=destinatario,
+        transportadora=encomenda.transportadora,
+        observacao=encomenda.observacao,
+        recebida_em=encomenda.recebida_em,
+        moradores=[MoradorResumo(id=m.id, nome=m.nome) for m in ativos],
+    )
