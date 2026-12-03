@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.schemas.encomenda import EncomendaConferencia, EncomendaCriar, EncomendaLer
+from app.schemas.retirada import RetiradaCriar, RetiradaLer
 from app.services import encomenda as service
+from app.services import retirada as service_retirada
 
 router = APIRouter(
     prefix="/condominios/{condominio_id}/encomendas", tags=["encomendas"]
@@ -63,3 +65,22 @@ def conferir_por_codigo(
     Só leitura: não altera nada. A retirada é confirmada em outra rota.
     """
     return service.buscar_aberta_por_codigo(db, condominio_id, codigo)
+
+
+@router.post(
+    "/codigo/{codigo}/retirada",
+    response_model=RetiradaLer,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        404: {"description": "Código, porteiro ou morador não encontrados"},
+        409: {"description": "Encomenda já retirada"},
+    },
+)
+def confirmar_retirada(
+    condominio_id: int,
+    dados: RetiradaCriar,
+    codigo: str = Path(pattern=r"^\d{4}$"),
+    db: Session = Depends(get_db),
+):
+    """Confirma a entrega: registra a retirada e marca a encomenda como retirada."""
+    return service_retirada.confirmar_retirada(db, condominio_id, codigo, dados)
