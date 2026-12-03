@@ -2,11 +2,11 @@
 
 Só recebe a requisição, chama o service e devolve a resposta.
 """
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Path, status
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.schemas.encomenda import EncomendaCriar, EncomendaLer
+from app.schemas.encomenda import EncomendaConferencia, EncomendaCriar, EncomendaLer
 from app.services import encomenda as service
 
 router = APIRouter(
@@ -46,3 +46,20 @@ def listar(
     Filtros opcionais: ?unidade_id=1 e ?apenas_abertas=false.
     """
     return service.listar_encomendas(db, condominio_id, unidade_id, apenas_abertas)
+
+
+@router.get(
+    "/codigo/{codigo}",
+    response_model=EncomendaConferencia,
+    responses={404: {"description": "Condomínio ou código não encontrados"}},
+)
+def conferir_por_codigo(
+    condominio_id: int,
+    codigo: str = Path(pattern=r"^\d{4}$"),
+    db: Session = Depends(get_db),
+):
+    """Mostra a encomenda de um código de retirada, para o porteiro conferir.
+
+    Só leitura: não altera nada. A retirada é confirmada em outra rota.
+    """
+    return service.buscar_aberta_por_codigo(db, condominio_id, codigo)
