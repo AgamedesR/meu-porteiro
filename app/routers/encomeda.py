@@ -1,0 +1,48 @@
+"""Rotas HTTP das encomendas, aninhadas dentro do condomínio.
+
+Só recebe a requisição, chama o service e devolve a resposta.
+"""
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.schemas.encomenda import EncomendaCriar, EncomendaLer
+from app.services import encomenda as service
+
+router = APIRouter(
+    prefix="/condominios/{condominio_id}/encomendas", tags=["encomendas"]
+)
+
+
+@router.post(
+    "",
+    response_model=EncomendaLer,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        404: {"description": "Condomínio, unidade ou destinatário não encontrados"},
+        409: {"description": "Sem códigos de retirada livres"},
+    },
+)
+def registrar(
+    condominio_id: int, dados: EncomendaCriar, db: Session = Depends(get_db)
+):
+    """Registra a chegada de uma encomenda e gera o código de retirada."""
+    return service.registrar_encomenda(db, condominio_id, dados)
+
+
+@router.get(
+    "",
+    response_model=list[EncomendaLer],
+    responses={404: {"description": "Condomínio não encontrado"}},
+)
+def listar(
+    condominio_id: int,
+    unidade_id: int | None = None,
+    apenas_abertas: bool = True,
+    db: Session = Depends(get_db),
+):
+    """Lista as encomendas do condomínio.
+
+    Filtros opcionais: ?unidade_id=1 e ?apenas_abertas=false.
+    """
+    return service.listar_encomendas(db, condominio_id, unidade_id, apenas_abertas)

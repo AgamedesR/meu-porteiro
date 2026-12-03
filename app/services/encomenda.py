@@ -51,6 +51,7 @@ def _exigir_destinatario(db: Session, unidade_id: int, destinatario_id: int) -> 
     if morador is None or morador.unidade_id != unidade_id or not morador.ativo:
         raise NaoEncontrado("Destinatário não encontrado nesta unidade")
 
+
 def registrar_encomenda(
     db: Session, condominio_id: int, dados: EncomendaCriar
 ) -> Encomenda:
@@ -79,3 +80,24 @@ def registrar_encomenda(
     db.commit()
     db.refresh(encomenda)
     return encomenda
+
+
+def listar_encomendas(
+    db: Session,
+    condominio_id: int,
+    unidade_id: int | None = None,
+    apenas_abertas: bool = True,
+) -> list[Encomenda]:
+    """Lista as encomendas do condomínio, das mais recentes para as mais antigas."""
+    exigir_condominio(db, condominio_id)
+    consulta = (
+        select(Encomenda)
+        .where(Encomenda.condominio_id == condominio_id)
+        # O id desempata encomendas registradas no mesmo instante
+        .order_by(Encomenda.recebida_em.desc(), Encomenda.id.desc())
+    )
+    if unidade_id is not None:
+        consulta = consulta.where(Encomenda.unidade_id == unidade_id)
+    if apenas_abertas:
+        consulta = consulta.where(Encomenda.status.in_(STATUS_ABERTOS))
+    return list(db.scalars(consulta))
