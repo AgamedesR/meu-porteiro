@@ -141,3 +141,78 @@ def test_filtra_por_unidade(client, condominio, unidade):
     )
 
     assert [e["unidade_id"] for e in resposta.json()] == [outra["id"]]
+
+
+def conferir(client, condominio_id, codigo):
+    """Atalho para consultar a encomenda de um código de retirada."""
+    return client.get(f"/condominios/{condominio_id}/encomendas/codigo/{codigo}")
+
+
+def test_confere_encomenda_pelo_codigo(client, condominio, unidade):
+    maria = cadastrar_morador(client, condominio["id"], unidade["id"], "Maria")
+    cadastrar_morador(client, condominio["id"], unidade["id"], "Ana")
+    encomenda = registrar(
+        client,
+        condominio["id"],
+        unidade_id=unidade["id"],
+        destinatario_id=maria["id"],
+        transportadora="Correios",
+    ).json()
+
+    resposta = conferir(client, condominio["id"], encomenda["codigo_retirada"])
+
+    assert resposta.status_code == 200
+    corpo = resposta.json()
+    assert corpo["numero"] == "901"
+    assert corpo["andar"] == 9
+    assert corpo["destinatario"] == "Maria"
+    assert corpo["transportadora"] == "Correios"
+    assert [m["nome"] for m in corpo["moradores"]] == ["Ana", "Maria"]
+
+
+def test_conferencia_nao_expoe_telefones(client, condominio, unidade):
+    cadastrar_morador(client, condominio["id"], unidade["id"])
+    encomenda = registrar(client, condominio["id"], unidade_id=unidade["id"]).json()
+
+    corpo = conferir(client, condominio["id"], encomenda["codigo_retirada"]).json()
+
+    assert all("telefone" not in m for m in corpo["moradores"])
+
+
+def test_usa_o_nome_da_etiqueta_quando_nao_ha_destinatario_cadastrado(
+    client, condominio, unidade
+):
+    encomenda = registrar(
+        client,
+        condominio["id"],
+        unidade_id=unidade["id"],
+        destinatario_nome="Joana (etiqueta)",
+    ).json()
+
+    corpo = conferir(client, condominio["id"], encomenda["codigo_retirada"]).json()
+
+    assert corpo["destinatario"] == "Joana (etiqueta)"
+
+
+def test_codigo_inexistente_devolve_404(client, condominio):
+    resposta = conferir(client, condominio["id"], "0000")
+
+    assert resposta.status_code == 404
+
+
+def test_codigo_de_outro_condominio_nao_e_encontrado(
+    client, condominio, unidade, outro_condominio
+):
+    encomenda = registrar(client, condominio["id"], unidade_id=unidade["id"]).json()
+
+    resposta = conferir(client, outro_condominio["id"], encomenda["codigo_retirada"])
+
+    assert resposta.status_code == 404
+
+
+def test_rejeita_codigo_com_formato_invalido(client, condominio):
+    # Sem o Swagger no meio, quem barra e o proprio servidor
+    for codigo in ["12a4", "123", "12345"]:
+        resposta = conferir(client, condominio["id"], codigo)
+
+        assert resposta.status_code == 422
