@@ -54,3 +54,13 @@ def ler_token(token: str) -> int | None:
         return int(dados["sub"])
     except (jwt.InvalidTokenError, KeyError, ValueError):
         return None
+
+
+# Hash de uma senha que ninguém usa, só para gastar o mesmo tempo no login
+# quando o usuário não existe
+_HASH_FALSO = _hasher.hash("senha-que-ninguem-usa")
+
+
+def gastar_tempo_de_verificacao(senha: str) -> None:
+    """Faz uma verificação inútil, para o login inexistente demorar o mesmo."""
+    _hasher.verify(senha, _HASH_FALSO)
