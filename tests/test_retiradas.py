@@ -1,8 +1,11 @@
 """Testes da confirmação de retirada e do ciclo completo da encomenda."""
+import itertools
 import secrets
 
 import pytest
 
+# Cada usuário precisa de um login único; o contador evita repetição
+_logins = itertools.count(1)
 
 def registrar(client, condominio_id, **campos):
     """Atalho para registrar uma encomenda nos testes."""
@@ -42,7 +45,12 @@ def cadastrar_usuario(client, condominio_id, nome, papel):
     """Atalho para cadastrar um usuário nos testes."""
     return client.post(
         f"/condominios/{condominio_id}/usuarios",
-        json={"nome": nome, "papel": papel},
+        json={
+            "nome": nome,
+            "papel": papel,
+            "login": f"usuario{next(_logins)}",
+            "senha": "senha-de-teste-123",
+        },
     ).json()
 
 
