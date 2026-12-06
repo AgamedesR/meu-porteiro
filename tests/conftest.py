@@ -3,6 +3,15 @@
 Cada teste recebe uma API ligada a um banco SQLite em memória, criado do
 zero e descartado no fim, o que isola os testes uns dos outros.
 """
+import os
+
+# Precisa vir antes de importar a aplicação: o Settings exige a chave secreta.
+# Uma variável de ambiente tem prioridade sobre o .env, então os testes
+# nunca usam a chave real
+os.environ.setdefault(
+    "SECRET_KEY", "chave-so-para-testes-0123456789-abcdefghij-xyz"
+)
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
