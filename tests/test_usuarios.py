@@ -101,3 +101,10 @@ def test_condominio_nao_enxerga_usuarios_de_outro(
     resposta = client.get(f"/condominios/{outro_condominio['id']}/usuarios")
 
     assert resposta.json() == []
+
+
+def test_nao_cria_administrador_pela_api(client, condominio):
+    # O papel admin não existe para o cadastro pela API: ninguém se promove
+    resposta = cadastrar(client, condominio["id"], "Intruso", "admin", "intruso")
+
+    assert resposta.status_code == 422

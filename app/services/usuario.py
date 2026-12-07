@@ -1,34 +1,57 @@
-"""Regras de negócio do usuário (porteiro e síndico)."""
+"""Regras de negócio do usuário (porteiro, síndico e administrador)."""
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.exceptions import Conflito
 from app.models.usuario import Usuario
-from app.schemas.usuario import UsuarioCriar
+from app.schemas.usuario import AdminCriar, UsuarioCriar
 from app.seguranca import gerar_hash
 from app.services.comum import exigir_condominio
 
 
-def criar_usuario(db: Session, condominio_id: int, dados: UsuarioCriar) -> Usuario:
-    """Cadastra um usuário no condomínio, guardando só o hash da senha."""
-    exigir_condominio(db, condominio_id)
-    usuario = Usuario(
-        condominio_id=condominio_id,
-        nome=dados.nome,
-        papel=dados.papel,
-        login=dados.login,
-        senha_hash=gerar_hash(dados.senha),
-    )
+def _gravar(db: Session, usuario: Usuario) -> Usuario:
+    """Grava o usuário. O login é único no sistema inteiro: o banco decide."""
     db.add(usuario)
     try:
         db.commit()
     except IntegrityError:
-        # O login é único no sistema inteiro: a palavra final é do banco
         db.rollback()
         raise Conflito("Este login já está em uso")
     db.refresh(usuario)
     return usuario
+
+
+def criar_usuario(db: Session, condominio_id: int, dados: UsuarioCriar) -> Usuario:
+    """Cadastra um porteiro ou síndico no condomínio, guardando só o hash."""
+    exigir_condominio(db, condominio_id)
+    return _gravar(
+        db,
+        Usuario(
+            condominio_id=condominio_id,
+            nome=dados.nome,
+            papel=dados.papel,
+            login=dados.login,
+            senha_hash=gerar_hash(dados.senha),
+        ),
+    )
+
+
+def criar_admin(db: Session, dados: AdminCriar) -> Usuario:
+    """Cria um administrador da plataforma, que não pertence a condomínio nenhum.
+
+    Não há rota HTTP para isso: o primeiro administrador nasce no terminal.
+    """
+    return _gravar(
+        db,
+        Usuario(
+            condominio_id=None,
+            nome=dados.nome,
+            papel="admin",
+            login=dados.login,
+            senha_hash=gerar_hash(dados.senha),
+        ),
+    )
 
 
 def listar_usuarios(

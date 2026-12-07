@@ -5,11 +5,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class UsuarioCriar(BaseModel):
-    """Dados informados ao cadastrar um usuário. O condomínio vem da URL."""
+class _DadosDeAcesso(BaseModel):
+    """Campos comuns a qualquer usuário que entra no sistema."""
 
     nome: str = Field(min_length=1, max_length=120)
-    papel: Literal["porteiro", "sindico"]
     login: str = Field(min_length=3, max_length=50)
     # O limite máximo impede senhas gigantes, já que o hash é lento de propósito
     senha: str = Field(min_length=8, max_length=128)
@@ -27,13 +26,27 @@ class UsuarioCriar(BaseModel):
         return login
 
 
+class UsuarioCriar(_DadosDeAcesso):
+    """Dados informados ao cadastrar um usuário. O condomínio vem da URL.
+
+    O papel admin não está na lista: administradores não nascem pela API.
+    """
+
+    papel: Literal["porteiro", "sindico"]
+
+
+class AdminCriar(_DadosDeAcesso):
+    """Dados para criar um administrador, usados só pelo comando do terminal."""
+
+
 class UsuarioLer(BaseModel):
     """Dados devolvidos sobre um usuário. Nunca inclui a senha nem o hash."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    condominio_id: int
+    # Vazio para o administrador, que não pertence a nenhum condomínio
+    condominio_id: int | None
     nome: str
     papel: str
     login: str
