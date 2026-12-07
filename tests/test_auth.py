@@ -3,6 +3,7 @@ import jwt
 import pytest
 
 from app.config import settings
+from app.seguranca import criar_token_de_acesso
 
 SENHA = "senha-de-teste-123"
 
@@ -66,3 +67,38 @@ def test_login_exige_formulario_e_nao_json(client, usuario):
     )
 
     assert resposta.status_code == 422
+
+
+def test_eu_devolve_o_usuario_dono_do_token(client, usuario):
+    token = entrar(client, "seu.jose", SENHA).json()["access_token"]
+
+    resposta = client.get("/auth/eu", headers={"Authorization": f"Bearer {token}"})
+
+    assert resposta.status_code == 200
+    assert resposta.json()["id"] == usuario["id"]
+    assert resposta.json()["login"] == "seu.jose"
+
+
+def test_eu_sem_token_devolve_401(client):
+    resposta = client.get("/auth/eu")
+
+    assert resposta.status_code == 401
+    assert resposta.json()["detail"] == "Credenciais inválidas"
+    assert resposta.headers["www-authenticate"] == "Bearer"
+
+
+def test_eu_com_token_invalido_devolve_401(client):
+    resposta = client.get(
+        "/auth/eu", headers={"Authorization": "Bearer isto.nao.e-um-token"}
+    )
+
+    assert resposta.status_code == 401
+
+
+def test_eu_com_token_de_usuario_inexistente_devolve_401(client):
+    # Um token perfeitamente assinado, mas de um id que não existe no banco
+    token = criar_token_de_acesso(999)
+
+    resposta = client.get("/auth/eu", headers={"Authorization": f"Bearer {token}"})
+
+    assert resposta.status_code == 401
