@@ -21,11 +21,23 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401  (registra os modelos no Base)
 from app.db import Base, get_db
 from app.main import app
+from app.schemas.usuario import AdminCriar, UsuarioCriar
+from app.services import usuario as service_usuario
+
+SENHA_DE_TESTE = "senha-de-teste-123"
+
+
+def entrar(client, login):
+    """Faz o login pela API e devolve o cabeçalho de autorização."""
+    resposta = client.post(
+        "/auth/login", data={"username": login, "password": SENHA_DE_TESTE}
+    )
+    return {"Authorization": f"Bearer {resposta.json()['access_token']}"}
 
 
 @pytest.fixture()
-def client():
-    """Cliente HTTP de teste, ligado a um banco novo em memória."""
+def fabrica_de_sessoes():
+    """Banco novo em memória; devolve a fábrica de sessões ligada a ele."""
     # StaticPool mantém uma única conexão, senão cada thread veria um
     # banco em memória diferente (e vazio)
     engine = create_engine(
@@ -34,10 +46,16 @@ def client():
         poolclass=StaticPool,
     )
     Base.metadata.create_all(engine)
-    sessao_de_teste = sessionmaker(bind=engine, autoflush=False)
+    yield sessionmaker(bind=engine, autoflush=False)
+    engine.dispose()
+
+
+@pytest.fixture()
+def client(fabrica_de_sessoes):
+    """Cliente HTTP de teste, ligado ao banco novo em memória."""
 
     def get_db_de_teste():
-        db = sessao_de_teste()
+        db = fabrica_de_sessoes()
         try:
             yield db
         finally:
@@ -48,36 +66,81 @@ def client():
     with TestClient(app) as cliente:
         yield cliente
     app.dependency_overrides.clear()
-    engine.dispose()
 
 
 @pytest.fixture()
-def condominio(client):
+def admin(fabrica_de_sessoes):
+    """Um administrador, criado direto no banco (como o comando do terminal)."""
+    with fabrica_de_sessoes() as db:
+        usuario = service_usuario.criar_admin(
+            db,
+            AdminCriar(nome="Admin", login="admin.teste", senha=SENHA_DE_TESTE),
+        )
+        return {"id": usuario.id, "login": usuario.login}
+
+
+@pytest.fixture()
+def headers_admin(client, admin):
+    """Cabeçalho de autorização do administrador."""
+    return entrar(client, admin["login"])
+
+
+@pytest.fixture()
+def condominio(client, headers_admin):
     """Um condomínio já cadastrado."""
-    return client.post("/condominios", json={"nome": "Edifício Aurora"}).json()
+    return client.post(
+        "/condominios", json={"nome": "Edifício Aurora"}, headers=headers_admin
+    ).json()
 
 
 @pytest.fixture()
-def outro_condominio(client):
+def outro_condominio(client, headers_admin):
     """Um segundo condomínio, para testar o isolamento entre prédios."""
-    return client.post("/condominios", json={"nome": "Residencial Sol"}).json()
+    return client.post(
+        "/condominios", json={"nome": "Residencial Sol"}, headers=headers_admin
+    ).json()
 
 
 @pytest.fixture()
-def unidade(client, condominio):
+def sindico(fabrica_de_sessoes, condominio):
+    """A síndica do primeiro condomínio, criada direto no banco."""
+    with fabrica_de_sessoes() as db:
+        usuario = service_usuario.criar_usuario(
+            db,
+            condominio["id"],
+            UsuarioCriar(
+                nome="Sandra",
+                papel="sindico",
+                login="sandra.sindica",
+                senha=SENHA_DE_TESTE,
+            ),
+        )
+        return {"id": usuario.id, "login": usuario.login}
+
+
+@pytest.fixture()
+def headers_sindico(client, sindico):
+    """Cabeçalho de autorização da síndica."""
+    return entrar(client, sindico["login"])
+
+
+@pytest.fixture()
+def unidade(client, condominio, headers_admin):
     """A unidade 901, cadastrada no primeiro condomínio."""
     resposta = client.post(
         f"/condominios/{condominio['id']}/unidades",
         json={"andar": 9, "numero": "901"},
+        headers=headers_admin,
     )
     return resposta.json()
 
 
 @pytest.fixture()
-def unidade_do_outro(client, outro_condominio):
+def unidade_do_outro(client, outro_condominio, headers_admin):
     """A unidade 901, cadastrada no segundo condomínio."""
     resposta = client.post(
         f"/condominios/{outro_condominio['id']}/unidades",
         json={"andar": 9, "numero": "901"},
+        headers=headers_admin,
     )
     return resposta.json()
