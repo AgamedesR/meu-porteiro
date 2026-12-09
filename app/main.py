@@ -5,7 +5,7 @@ Cria a aplicação FastAPI e registra os routers de cada recurso.
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.exceptions import Conflito, NaoAutenticado, NaoEncontrado
+from app.exceptions import Conflito, NaoAutenticado, NaoEncontrado, SemPermissao
 from app.routers import auth, condominio, encomeda, morador, unidade, usuario
 
 app = FastAPI(title="Meu Porteiro")
@@ -30,6 +30,12 @@ async def tratar_nao_autenticado(request: Request, exc: NaoAutenticado):
         # Exigido pelo padrão HTTP: diz ao cliente como se autenticar
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+@app.exception_handler(SemPermissao)
+async def tratar_sem_permissao(request: Request, exc: SemPermissao):
+    """Traduz o erro de negócio 'sem permissão' em resposta 403."""
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
 
 
 app.include_router(condominio.router)

@@ -1,10 +1,10 @@
-"""Dependências compartilhadas pelas rotas: quem está chamando."""
+"""Dependências compartilhadas pelas rotas: quem está chamando e o que pode."""
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.exceptions import NaoAutenticado
+from app.exceptions import NaoAutenticado, NaoEncontrado, SemPermissao
 from app.models.usuario import Usuario
 from app.seguranca import ler_token
 
@@ -15,6 +15,7 @@ from app.seguranca import ler_token
 esquema_oauth2 = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 MENSAGEM_DE_FALHA = "Credenciais inválidas"
+MENSAGEM_SEM_PERMISSAO = "Você não tem permissão para esta ação"
 
 
 def usuario_atual(
@@ -32,3 +33,31 @@ def usuario_atual(
     if usuario is None or not usuario.ativo:
         raise NaoAutenticado(MENSAGEM_DE_FALHA)
     return usuario
+
+
+def exigir_admin(usuario: Usuario = Depends(usuario_atual)) -> Usuario:
+    """Exige um administrador da plataforma."""
+    if usuario.papel != "admin":
+        raise SemPermissao(MENSAGEM_SEM_PERMISSAO)
+    return usuario
+
+
+def exigir_papel_no_condominio(*papeis: str):
+    """Cria uma dependência que exige um dos papéis, no condomínio da URL.
+
+    Uso: Depends(exigir_papel_no_condominio("sindico", "admin"))
+    """
+
+    def verificar(
+        condominio_id: int, usuario: Usuario = Depends(usuario_atual)
+    ) -> Usuario:
+        # Primeiro o papel: a resposta é a mesma exista o prédio ou não
+        if usuario.papel not in papeis:
+            raise SemPermissao(MENSAGEM_SEM_PERMISSAO)
+        # Depois o prédio: o admin atua em qualquer um; os demais, só no seu.
+        # O mesmo 404 de um prédio inexistente, para não revelar que ele existe
+        if usuario.papel != "admin" and usuario.condominio_id != condominio_id:
+            raise NaoEncontrado("Condomínio não encontrado")
+        return usuario
+
+    return verificar

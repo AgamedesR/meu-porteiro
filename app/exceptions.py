@@ -15,3 +15,6 @@ class Conflito(ErroDeDominio):
 
 class NaoAutenticado(ErroDeDominio):
     """As credenciais não conferem ou o acesso exige login."""
+
+class SemPermissao(ErroDeDominio):
+    """O usuário está autenticado, mas não pode fazer esta ação."""
