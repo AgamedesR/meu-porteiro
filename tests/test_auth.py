@@ -9,9 +9,9 @@ SENHA = "senha-de-teste-123"
 
 
 @pytest.fixture()
-def usuario(client, condominio):
-    """O porteiro Seu José, com login seu.jose."""
-    return client.post(
+def usuario(client, condominio, headers_admin):
+    """O porteiro Seu José, com login seu.jose, cadastrado pelo administrador."""
+    resposta = client.post(
         f"/condominios/{condominio['id']}/usuarios",
         json={
             "nome": "Seu José",
@@ -19,7 +19,11 @@ def usuario(client, condominio):
             "login": "seu.jose",
             "senha": SENHA,
         },
-    ).json()
+        headers=headers_admin,
+    )
+    # Se o cadastro falhar, o erro aparece aqui, e não três testes depois
+    assert resposta.status_code == 201
+    return resposta.json()
 
 
 def entrar(client, login, senha):

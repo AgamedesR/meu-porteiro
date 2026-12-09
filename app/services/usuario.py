@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.exceptions import Conflito
+from app.exceptions import Conflito, SemPermissao
 from app.models.usuario import Usuario
 from app.schemas.usuario import AdminCriar, UsuarioCriar
 from app.seguranca import gerar_hash
@@ -22,8 +22,16 @@ def _gravar(db: Session, usuario: Usuario) -> Usuario:
     return usuario
 
 
-def criar_usuario(db: Session, condominio_id: int, dados: UsuarioCriar) -> Usuario:
-    """Cadastra um porteiro ou síndico no condomínio, guardando só o hash."""
+def criar_usuario(
+    db: Session, condominio_id: int, dados: UsuarioCriar, criador: Usuario
+) -> Usuario:
+    """Cadastra um porteiro ou síndico no condomínio, guardando só o hash.
+
+    Privilégio mínimo: o síndico só cadastra porteiros; síndicos são
+    cadastrados por administradores.
+    """
+    if dados.papel == "sindico" and criador.papel != "admin":
+        raise SemPermissao("Só administradores cadastram síndicos")
     exigir_condominio(db, condominio_id)
     return _gravar(
         db,

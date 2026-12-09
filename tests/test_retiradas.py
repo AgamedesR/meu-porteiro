@@ -7,6 +7,16 @@ import pytest
 # Cada usuário precisa de um login único; o contador evita repetição
 _logins = itertools.count(1)
 
+@pytest.fixture(autouse=True)
+def _autenticado_como_admin(client, headers_admin):
+    """Ponte temporária: as rotas de cadastro agora exigem login.
+
+    Estes testes serão reescritos quando as rotas de encomenda também
+    passarem a exigir o porteiro.
+    """
+    client.headers.update(headers_admin)
+
+
 def registrar(client, condominio_id, **campos):
     """Atalho para registrar uma encomenda nos testes."""
     return client.post(f"/condominios/{condominio_id}/encomendas", json=campos)

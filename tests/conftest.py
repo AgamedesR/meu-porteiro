@@ -21,6 +21,7 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401  (registra os modelos no Base)
 from app.db import Base, get_db
 from app.main import app
+from app.models.usuario import Usuario
 from app.schemas.usuario import AdminCriar, UsuarioCriar
 from app.services import usuario as service_usuario
 
@@ -86,6 +87,29 @@ def headers_admin(client, admin):
 
 
 @pytest.fixture()
+def novo_usuario(client, fabrica_de_sessoes, admin):
+    """Fábrica: cria um usuário direto no banco e devolve o cabeçalho de login.
+
+    Uso: headers = novo_usuario(condominio["id"], "porteiro", "um.login")
+    """
+
+    def criar(condominio_id, papel, login):
+        with fabrica_de_sessoes() as db:
+            criador = db.get(Usuario, admin["id"])
+            service_usuario.criar_usuario(
+                db,
+                condominio_id,
+                UsuarioCriar(
+                    nome=login, papel=papel, login=login, senha=SENHA_DE_TESTE
+                ),
+                criador,
+            )
+        return entrar(client, login)
+
+    return criar
+
+
+@pytest.fixture()
 def condominio(client, headers_admin):
     """Um condomínio já cadastrado."""
     return client.post(
@@ -102,26 +126,15 @@ def outro_condominio(client, headers_admin):
 
 
 @pytest.fixture()
-def sindico(fabrica_de_sessoes, condominio):
-    """A síndica do primeiro condomínio, criada direto no banco."""
-    with fabrica_de_sessoes() as db:
-        usuario = service_usuario.criar_usuario(
-            db,
-            condominio["id"],
-            UsuarioCriar(
-                nome="Sandra",
-                papel="sindico",
-                login="sandra.sindica",
-                senha=SENHA_DE_TESTE,
-            ),
-        )
-        return {"id": usuario.id, "login": usuario.login}
+def headers_sindico(condominio, novo_usuario):
+    """Cabeçalho de autorização da síndica do primeiro condomínio."""
+    return novo_usuario(condominio["id"], "sindico", "sandra.sindica")
 
 
 @pytest.fixture()
-def headers_sindico(client, sindico):
-    """Cabeçalho de autorização da síndica."""
-    return entrar(client, sindico["login"])
+def headers_porteiro(condominio, novo_usuario):
+    """Cabeçalho de autorização do porteiro do primeiro condomínio."""
+    return novo_usuario(condominio["id"], "porteiro", "porteiro.teste")
 
 
 @pytest.fixture()

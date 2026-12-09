@@ -1,4 +1,15 @@
 """Testes das rotas de encomenda."""
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _autenticado_como_admin(client, headers_admin):
+    """Ponte temporária: as rotas de cadastro agora exigem login.
+
+    Estes testes serão reescritos quando as rotas de encomenda também
+    passarem a exigir o porteiro.
+    """
+    client.headers.update(headers_admin)
 
 
 def registrar(client, condominio_id, **campos):

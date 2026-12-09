@@ -1,11 +1,13 @@
 """Rotas HTTP dos moradores, aninhadas dentro do condomínio.
 
 Só recebe a requisição, chama o service e devolve a resposta.
+Quem pode chamar cada rota é decidido pelas dependências.
 """
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.dependencias import RESPOSTAS_DE_ACESSO, exigir_papel_no_condominio
 from app.schemas.morador import MoradorCriar, MoradorLer
 from app.services import morador as service
 
@@ -18,7 +20,11 @@ router = APIRouter(
     "",
     response_model=MoradorLer,
     status_code=status.HTTP_201_CREATED,
-    responses={404: {"description": "Condomínio ou unidade não encontrados"}},
+    dependencies=[Depends(exigir_papel_no_condominio("admin", "sindico"))],
+    responses={
+        **RESPOSTAS_DE_ACESSO,
+        404: {"description": "Condomínio ou unidade não encontrados"},
+    },
 )
 def criar(condominio_id: int, dados: MoradorCriar, db: Session = Depends(get_db)):
     """Cadastra um morador em uma unidade do condomínio."""
@@ -28,7 +34,10 @@ def criar(condominio_id: int, dados: MoradorCriar, db: Session = Depends(get_db)
 @router.get(
     "",
     response_model=list[MoradorLer],
-    responses={404: {"description": "Condomínio não encontrado"}},
+    dependencies=[
+        Depends(exigir_papel_no_condominio("admin", "sindico", "porteiro"))
+    ],
+    responses=RESPOSTAS_DE_ACESSO,
 )
 def listar(
     condominio_id: int,

@@ -61,3 +61,10 @@ def exigir_papel_no_condominio(*papeis: str):
         return usuario
 
     return verificar
+
+# Respostas de erro comuns às rotas de um condomínio, para a documentação do /docs
+RESPOSTAS_DE_ACESSO = {
+    401: {"description": "Não autenticado"},
+    403: {"description": "Papel sem permissão para esta ação"},
+    404: {"description": "Condomínio não encontrado (ou de outro prédio)"},
+}
