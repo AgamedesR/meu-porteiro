@@ -6,7 +6,7 @@ da encomenda) em uma única transação: ou as duas são gravadas, ou nenhuma.
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.exceptions import Conflito, NaoEncontrado
+from app.exceptions import Conflito, NaoEncontrado, SemPermissao
 from app.models.morador import Morador
 from app.models.retirada import Retirada
 from app.models.usuario import Usuario
@@ -15,19 +15,27 @@ from app.services.encomenda import encomenda_aberta_por_codigo
 
 
 def confirmar_retirada(
-    db: Session, condominio_id: int, codigo: str, dados: RetiradaCriar
+    db: Session,
+    condominio_id: int,
+    codigo: str,
+    dados: RetiradaCriar,
+    porteiro: Usuario,
 ) -> Retirada:
-    """Registra que a encomenda do código foi entregue e a marca como retirada."""
-    encomenda = encomenda_aberta_por_codigo(db, condominio_id, codigo)
+    """Registra que a encomenda do código foi entregue e a marca como retirada.
 
-    porteiro = db.get(Usuario, dados.porteiro_id)
+    O porteiro é quem está logado: ele vem da autenticação, e nunca do
+    corpo da requisição, para o histórico de entregas ser confiável.
+    """
+    # A dependência já garante isto na API; repetimos aqui para a regra
+    # valer também para qualquer outro chamador do service
     if (
-        porteiro is None
+        porteiro.papel != "porteiro"
         or porteiro.condominio_id != condominio_id
-        or porteiro.papel != "porteiro"
         or not porteiro.ativo
     ):
-        raise NaoEncontrado("Porteiro não encontrado neste condomínio")
+        raise SemPermissao("Só o porteiro do condomínio confirma retiradas")
+
+    encomenda = encomenda_aberta_por_codigo(db, condominio_id, codigo)
 
     if dados.retirado_por_morador_id is not None:
         morador = db.get(Morador, dados.retirado_por_morador_id)

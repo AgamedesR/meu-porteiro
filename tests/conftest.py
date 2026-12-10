@@ -138,6 +138,12 @@ def headers_porteiro(condominio, novo_usuario):
 
 
 @pytest.fixture()
+def porteiro(client, headers_porteiro):
+    """Os dados do porteiro do primeiro condomínio (quem está logado)."""
+    return client.get("/auth/eu", headers=headers_porteiro).json()
+
+
+@pytest.fixture()
 def unidade(client, condominio, headers_admin):
     """A unidade 901, cadastrada no primeiro condomínio."""
     resposta = client.post(

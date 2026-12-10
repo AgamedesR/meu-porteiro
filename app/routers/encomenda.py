@@ -1,11 +1,15 @@
 """Rotas HTTP das encomendas, aninhadas dentro do condomínio.
 
 Só recebe a requisição, chama o service e devolve a resposta.
+Registrar, conferir e retirar são do porteiro; a listagem também é aberta
+ao síndico e ao administrador.
 """
 from fastapi import APIRouter, Depends, Path, status
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.dependencias import RESPOSTAS_DE_ACESSO, exigir_papel_no_condominio
+from app.models.usuario import Usuario
 from app.schemas.encomenda import EncomendaConferencia, EncomendaCriar, EncomendaLer
 from app.schemas.retirada import RetiradaCriar, RetiradaLer
 from app.services import encomenda as service
@@ -15,12 +19,18 @@ router = APIRouter(
     prefix="/condominios/{condominio_id}/encomendas", tags=["encomendas"]
 )
 
+# Exigências reutilizadas pelas rotas abaixo
+SO_PORTEIRO = Depends(exigir_papel_no_condominio("porteiro"))
+TODA_A_EQUIPE = Depends(exigir_papel_no_condominio("admin", "sindico", "porteiro"))
+
 
 @router.post(
     "",
     response_model=EncomendaLer,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[SO_PORTEIRO],
     responses={
+        **RESPOSTAS_DE_ACESSO,
         404: {"description": "Condomínio, unidade ou destinatário não encontrados"},
         409: {"description": "Sem códigos de retirada livres"},
     },
@@ -35,7 +45,8 @@ def registrar(
 @router.get(
     "",
     response_model=list[EncomendaLer],
-    responses={404: {"description": "Condomínio não encontrado"}},
+    dependencies=[TODA_A_EQUIPE],
+    responses=RESPOSTAS_DE_ACESSO,
 )
 def listar(
     condominio_id: int,
@@ -53,7 +64,11 @@ def listar(
 @router.get(
     "/codigo/{codigo}",
     response_model=EncomendaConferencia,
-    responses={404: {"description": "Condomínio ou código não encontrados"}},
+    dependencies=[SO_PORTEIRO],
+    responses={
+        **RESPOSTAS_DE_ACESSO,
+        404: {"description": "Condomínio ou código não encontrados"},
+    },
 )
 def conferir_por_codigo(
     condominio_id: int,
@@ -72,15 +87,22 @@ def conferir_por_codigo(
     response_model=RetiradaLer,
     status_code=status.HTTP_201_CREATED,
     responses={
-        404: {"description": "Código, porteiro ou morador não encontrados"},
+        **RESPOSTAS_DE_ACESSO,
+        404: {"description": "Código ou morador não encontrados"},
         409: {"description": "Encomenda já retirada"},
     },
 )
 def confirmar_retirada(
     condominio_id: int,
     dados: RetiradaCriar,
+    porteiro: Usuario = SO_PORTEIRO,
     codigo: str = Path(pattern=r"^\d{4}$"),
     db: Session = Depends(get_db),
 ):
-    """Confirma a entrega: registra a retirada e marca a encomenda como retirada."""
-    return service_retirada.confirmar_retirada(db, condominio_id, codigo, dados)
+    """Confirma a entrega: registra a retirada e marca a encomenda como retirada.
+
+    O porteiro registrado é quem está logado.
+    """
+    return service_retirada.confirmar_retirada(
+        db, condominio_id, codigo, dados, porteiro
+    )

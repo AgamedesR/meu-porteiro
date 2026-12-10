@@ -5,13 +5,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class RetiradaCriar(BaseModel):
-    """Dados informados pelo porteiro ao confirmar a retirada.
+    """Dados informados ao confirmar a retirada.
 
-    O condomínio e o código vêm da URL. É preciso dizer quem retirou:
-    um morador da unidade OU o nome de um terceiro, nunca os dois.
+    O condomínio e o código vêm da URL, e o porteiro é quem está logado.
+    É preciso dizer quem retirou: um morador da unidade OU o nome de um
+    terceiro, nunca os dois.
     """
 
-    porteiro_id: int
     retirado_por_morador_id: int | None = None
     retirado_por_nome: str | None = Field(default=None, min_length=1, max_length=120)
 
