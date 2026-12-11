@@ -127,8 +127,8 @@ Cada rota segue o caminho `router → service → model`: o router recebe a requ
 - [x] Registro de encomendas com código de retirada
 - [x] Conferência e confirmação da retirada
 - [x] Login com token JWT
-- [ ] Permissões por papel (administrador, síndico e porteiro) em todas as rotas
-- [ ] Limite de tentativas de login e de código
+- [x] Permissões por papel (administrador, síndico e porteiro) em todas as rotas
+- [x] Limite de tentativas de login e de código
 - [ ] Tela do porteiro (PWA)
 - [ ] Aviso aos moradores (WhatsApp)
 - [ ] Relatório em PDF
