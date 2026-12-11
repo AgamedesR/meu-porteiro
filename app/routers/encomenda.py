@@ -64,14 +64,15 @@ def listar(
 @router.get(
     "/codigo/{codigo}",
     response_model=EncomendaConferencia,
-    dependencies=[SO_PORTEIRO],
     responses={
         **RESPOSTAS_DE_ACESSO,
         404: {"description": "Condomínio ou código não encontrados"},
+        429: {"description": "Muitos códigos errados"},
     },
 )
 def conferir_por_codigo(
     condominio_id: int,
+    porteiro: Usuario = SO_PORTEIRO,
     codigo: str = Path(pattern=r"^\d{4}$"),
     db: Session = Depends(get_db),
 ):
@@ -79,7 +80,7 @@ def conferir_por_codigo(
 
     Só leitura: não altera nada. A retirada é confirmada em outra rota.
     """
-    return service.buscar_aberta_por_codigo(db, condominio_id, codigo)
+    return service.buscar_aberta_por_codigo(db, condominio_id, codigo, porteiro)
 
 
 @router.post(
@@ -90,6 +91,7 @@ def conferir_por_codigo(
         **RESPOSTAS_DE_ACESSO,
         404: {"description": "Código ou morador não encontrados"},
         409: {"description": "Encomenda já retirada"},
+        429: {"description": "Muitos códigos errados"},
     },
 )
 def confirmar_retirada(

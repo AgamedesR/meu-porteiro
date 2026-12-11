@@ -17,7 +17,10 @@ router = APIRouter(prefix="/auth", tags=["autenticacao"])
 @router.post(
     "/login",
     response_model=Token,
-    responses={401: {"description": "Login ou senha incorretos"}},
+    responses={
+        401: {"description": "Login ou senha incorretos"},
+        429: {"description": "Muitas tentativas erradas"},
+    },
 )
 def login(
     formulario: OAuth2PasswordRequestForm = Depends(),

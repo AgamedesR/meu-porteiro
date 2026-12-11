@@ -35,7 +35,7 @@ def confirmar_retirada(
     ):
         raise SemPermissao("Só o porteiro do condomínio confirma retiradas")
 
-    encomenda = encomenda_aberta_por_codigo(db, condominio_id, codigo)
+    encomenda = encomenda_aberta_por_codigo(db, condominio_id, codigo, porteiro)
 
     if dados.retirado_por_morador_id is not None:
         morador = db.get(Morador, dados.retirado_por_morador_id)

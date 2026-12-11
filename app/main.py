@@ -5,20 +5,26 @@ Cria a aplicação FastAPI e registra os routers de cada recurso.
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.exceptions import Conflito, NaoAutenticado, NaoEncontrado, SemPermissao
+from app.exceptions import Conflito, MuitasTentativas, NaoAutenticado, NaoEncontrado, SemPermissao
 from app.routers import auth, condominio, encomenda, morador, unidade, usuario
 
 app = FastAPI(title="Meu Porteiro")
 
 
-@app.exception_handler(NaoEncontrado)
-async def tratar_nao_encontrado(request: Request, exc: NaoEncontrado):
-    return JSONResponse(status_code=404, content={"detail": str(exc)})
-
-
 @app.exception_handler(Conflito)
 async def tratar_conflito(request: Request, exc: Conflito):
     return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
+@app.exception_handler(MuitasTentativas)
+async def tratar_muitas_tentativas(request: Request, exc: MuitasTentativas):
+    """Traduz o erro de negócio 'muitas tentativas' em resposta 429."""
+    return JSONResponse(
+        status_code=429,
+        content={"detail": str(exc)},
+        # Diz ao cliente em quantos segundos ele pode tentar de novo
+        headers={"Retry-After": str(exc.espera_em_segundos)},
+    )
 
 
 @app.exception_handler(NaoAutenticado)
@@ -30,6 +36,11 @@ async def tratar_nao_autenticado(request: Request, exc: NaoAutenticado):
         # Exigido pelo padrão HTTP: diz ao cliente como se autenticar
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+@app.exception_handler(NaoEncontrado)
+async def tratar_nao_encontrado(request: Request, exc: NaoEncontrado):
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
 
 
 @app.exception_handler(SemPermissao)

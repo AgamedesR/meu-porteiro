@@ -18,3 +18,10 @@ class NaoAutenticado(ErroDeDominio):
 
 class SemPermissao(ErroDeDominio):
     """O usuário está autenticado, mas não pode fazer esta ação."""
+
+class MuitasTentativas(ErroDeDominio):
+    """Passou do limite de tentativas erradas: é preciso esperar."""
+
+    def __init__(self, espera_em_segundos: int):
+        self.espera_em_segundos = espera_em_segundos
+        super().__init__("Muitas tentativas erradas. Tente novamente mais tarde")

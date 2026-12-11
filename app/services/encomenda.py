@@ -4,6 +4,8 @@ import secrets
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.usuario import Usuario
+from app.services import limite
 from app.exceptions import Conflito, NaoEncontrado
 from app.models.encomenda import Encomenda
 from app.models.morador import Morador
@@ -14,6 +16,10 @@ from app.services.comum import exigir_condominio
 # Uma encomenda está "aberta" enquanto ainda não foi retirada
 STATUS_ABERTOS = ("recebida", "avisada")
 TENTATIVAS_DE_CODIGO = 20
+
+# Depois de 5 códigos errados em 10 minutos, o porteiro fica bloqueado
+MAXIMO_DE_FALHAS_DE_CODIGO = 5
+JANELA_DE_CODIGO_EM_MINUTOS = 10
 
 
 def gerar_codigo_retirada(db: Session, condominio_id: int) -> str:
@@ -104,13 +110,23 @@ def listar_encomendas(
 
 
 def encomenda_aberta_por_codigo(
-    db: Session, condominio_id: int, codigo: str
+    db: Session, condominio_id: int, codigo: str, porteiro: Usuario
 ) -> Encomenda:
     """Devolve a encomenda aberta do condomínio com esse código.
 
-    Usada tanto na conferência quanto na confirmação da retirada.
+    Usada na conferência e na confirmação da retirada. Cada código errado
+    conta como uma falha do porteiro; passando do limite, ele é bloqueado.
     """
     exigir_condominio(db, condominio_id)
+    chave = f"porteiro:{porteiro.id}"
+    limite.exigir_dentro_do_limite(
+        db,
+        "codigo",
+        chave,
+        MAXIMO_DE_FALHAS_DE_CODIGO,
+        JANELA_DE_CODIGO_EM_MINUTOS,
+    )
+
     encomenda = db.scalar(
         select(Encomenda).where(
             Encomenda.condominio_id == condominio_id,
@@ -119,20 +135,23 @@ def encomenda_aberta_por_codigo(
         )
     )
     if encomenda is None:
+        # Um código certo NÃO zera as falhas: senão quem conhece um código
+        # válido o usaria para zerar o contador e testar códigos para sempre
+        limite.registrar_falha(db, "codigo", chave)
         # Mesma mensagem para código errado, já retirado ou de outro prédio
         raise NaoEncontrado("Código de retirada não encontrado")
     return encomenda
 
 
 def buscar_aberta_por_codigo(
-    db: Session, condominio_id: int, codigo: str
+    db: Session, condominio_id: int, codigo: str, porteiro: Usuario
 ) -> EncomendaConferencia:
     """Monta o que o porteiro vê ao digitar um código de retirada.
 
     Só enxerga encomendas abertas do próprio condomínio: um código já
     retirado, ou de outro prédio, é tratado como inexistente.
     """
-    encomenda = encomenda_aberta_por_codigo(db, condominio_id, codigo)
+    encomenda = encomenda_aberta_por_codigo(db, condominio_id, codigo, porteiro)
 
     unidade = encomenda.unidade
     # Prefere o nome cadastrado do morador; senão, o texto da etiqueta
