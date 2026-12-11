@@ -110,7 +110,7 @@ def test_porteiro_nao_cadastra_morador(client, condominio, unidade, headers_port
     assert resposta.status_code == 403
 
 
-def test_porteiro_pode_listar_moradores(
+def test_porteiro_nao_lista_moradores_com_telefone(
     client, condominio, unidade, headers_admin, headers_porteiro
 ):
     cadastrar(
@@ -121,8 +121,7 @@ def test_porteiro_pode_listar_moradores(
         f"/condominios/{condominio['id']}/moradores", headers=headers_porteiro
     )
 
-    assert resposta.status_code == 200
-    assert [m["nome"] for m in resposta.json()] == ["Maria"]
+    assert resposta.status_code == 403
 
 
 def test_sem_login_devolve_401(client, condominio, unidade):
@@ -249,3 +248,65 @@ def test_sindico_nao_altera_morador_de_outro_predio(
 
     assert pelo_proprio_predio.status_code == 404
     assert pelo_predio_alheio.status_code == 404
+
+
+def moradores_da_unidade(client, condominio_id, unidade_id, headers):
+    """Atalho para a lista de moradores de uma unidade (sem telefone)."""
+    return client.get(
+        f"/condominios/{condominio_id}/unidades/{unidade_id}/moradores",
+        headers=headers,
+    )
+
+
+def test_porteiro_lista_moradores_da_unidade_sem_telefone(
+    client, condominio, unidade, headers_admin, headers_porteiro
+):
+    cadastrar(
+        client, condominio["id"], unidade["id"], "Maria", "83999990000", headers_admin
+    )
+
+    resposta = moradores_da_unidade(
+        client, condominio["id"], unidade["id"], headers_porteiro
+    )
+
+    assert resposta.status_code == 200
+    corpo = resposta.json()
+    assert [m["nome"] for m in corpo] == ["Maria"]
+    assert all("telefone" not in m for m in corpo)
+
+
+def test_moradores_da_unidade_so_ativos_em_ordem_alfabetica(
+    client, condominio, unidade, headers_admin, headers_porteiro
+):
+    for nome, tel in [("Pedro", "83966660000"), ("Ana", "83977770000")]:
+        cadastrar(client, condominio["id"], unidade["id"], nome, tel, headers_admin)
+    zeca = cadastrar(
+        client, condominio["id"], unidade["id"], "Zeca", "83944440000", headers_admin
+    ).json()
+    definir_ativo(client, condominio["id"], zeca["id"], False, headers_admin)
+
+    resposta = moradores_da_unidade(
+        client, condominio["id"], unidade["id"], headers_porteiro
+    )
+
+    assert [m["nome"] for m in resposta.json()] == ["Ana", "Pedro"]
+
+
+def test_moradores_de_unidade_de_outro_predio_devolve_404(
+    client, condominio, unidade_do_outro, headers_porteiro
+):
+    resposta = moradores_da_unidade(
+        client, condominio["id"], unidade_do_outro["id"], headers_porteiro
+    )
+
+    assert resposta.status_code == 404
+
+
+def test_sindico_tambem_lista_moradores_da_unidade(
+    client, condominio, unidade, headers_sindico
+):
+    resposta = moradores_da_unidade(
+        client, condominio["id"], unidade["id"], headers_sindico
+    )
+
+    assert resposta.status_code == 200

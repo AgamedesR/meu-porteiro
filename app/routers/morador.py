@@ -36,7 +36,7 @@ def criar(condominio_id: int, dados: MoradorCriar, db: Session = Depends(get_db)
     "",
     response_model=list[MoradorLer],
     dependencies=[
-        Depends(exigir_papel_no_condominio("admin", "sindico", "porteiro"))
+        Depends(exigir_papel_no_condominio("admin", "sindico"))
     ],
     responses=RESPOSTAS_DE_ACESSO,
 )

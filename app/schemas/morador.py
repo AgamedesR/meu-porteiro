@@ -34,3 +34,12 @@ class MoradorLer(BaseModel):
     nome: str
     telefone: str
     ativo: bool
+
+
+class MoradorSemContato(BaseModel):
+    """O que o porteiro vê de um morador: só o necessário, sem telefone."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nome: str

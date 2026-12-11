@@ -75,3 +75,21 @@ def definir_ativo(
     db.commit()
     db.refresh(morador)
     return morador
+
+
+def listar_moradores_da_unidade(
+    db: Session, condominio_id: int, unidade_id: int
+) -> list[Morador]:
+    """Lista os moradores ativos de uma unidade, em ordem alfabética."""
+    exigir_condominio(db, condominio_id)
+    unidade = db.get(Unidade, unidade_id)
+    # A mesma mensagem para "não existe" e "é de outro condomínio"
+    if unidade is None or unidade.condominio_id != condominio_id:
+        raise NaoEncontrado("Unidade não encontrada neste condomínio")
+    return list(
+        db.scalars(
+            select(Morador)
+            .where(Morador.unidade_id == unidade_id, Morador.ativo.is_(True))
+            .order_by(Morador.nome)
+        )
+    )
