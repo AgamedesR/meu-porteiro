@@ -153,3 +153,99 @@ def test_sindico_nao_acessa_moradores_de_outro_predio(
 
     assert listar.status_code == 404
     assert criar.status_code == 404
+
+
+def definir_ativo(client, condominio_id, morador_id, ativo, headers):
+    """Atalho para ligar ou desligar o cadastro de um morador."""
+    return client.patch(
+        f"/condominios/{condominio_id}/moradores/{morador_id}",
+        json={"ativo": ativo},
+        headers=headers,
+    )
+
+
+def test_sindico_desativa_morador_e_ele_some_da_lista_padrao(
+    client, condominio, unidade, headers_admin, headers_sindico
+):
+    maria = cadastrar(
+        client, condominio["id"], unidade["id"], "Maria", "83999990000", headers_admin
+    ).json()
+
+    resposta = definir_ativo(client, condominio["id"], maria["id"], False, headers_sindico)
+
+    url = f"/condominios/{condominio['id']}/moradores"
+    ativos = client.get(url, headers=headers_sindico).json()
+    todos = client.get(url, params={"apenas_ativos": False}, headers=headers_sindico).json()
+    assert resposta.status_code == 200
+    assert resposta.json()["ativo"] is False
+    assert ativos == []
+    assert [m["nome"] for m in todos] == ["Maria"]
+
+
+def test_reativa_morador(client, condominio, unidade, headers_admin, headers_sindico):
+    maria = cadastrar(
+        client, condominio["id"], unidade["id"], "Maria", "83999990000", headers_admin
+    ).json()
+    definir_ativo(client, condominio["id"], maria["id"], False, headers_sindico)
+
+    resposta = definir_ativo(client, condominio["id"], maria["id"], True, headers_sindico)
+
+    assert resposta.status_code == 200
+    assert resposta.json()["ativo"] is True
+
+
+def test_morador_desativado_nao_pode_ser_destinatario(
+    client, condominio, unidade, headers_admin, headers_porteiro
+):
+    maria = cadastrar(
+        client, condominio["id"], unidade["id"], "Maria", "83999990000", headers_admin
+    ).json()
+    definir_ativo(client, condominio["id"], maria["id"], False, headers_admin)
+
+    resposta = client.post(
+        f"/condominios/{condominio['id']}/encomendas",
+        json={"unidade_id": unidade["id"], "destinatario_id": maria["id"]},
+        headers=headers_porteiro,
+    )
+
+    assert resposta.status_code == 404
+
+
+def test_porteiro_nao_altera_morador(
+    client, condominio, unidade, headers_admin, headers_porteiro
+):
+    maria = cadastrar(
+        client, condominio["id"], unidade["id"], "Maria", "83999990000", headers_admin
+    ).json()
+
+    resposta = definir_ativo(client, condominio["id"], maria["id"], False, headers_porteiro)
+
+    assert resposta.status_code == 403
+
+
+def test_sindico_nao_altera_morador_de_outro_predio(
+    client,
+    condominio,
+    outro_condominio,
+    unidade_do_outro,
+    headers_admin,
+    headers_sindico,
+):
+    alheio = cadastrar(
+        client,
+        outro_condominio["id"],
+        unidade_do_outro["id"],
+        "Carlos",
+        "83955550000",
+        headers_admin,
+    ).json()
+
+    pelo_proprio_predio = definir_ativo(
+        client, condominio["id"], alheio["id"], False, headers_sindico
+    )
+    pelo_predio_alheio = definir_ativo(
+        client, outro_condominio["id"], alheio["id"], False, headers_sindico
+    )
+
+    assert pelo_proprio_predio.status_code == 404
+    assert pelo_predio_alheio.status_code == 404

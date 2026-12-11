@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.dependencias import RESPOSTAS_DE_ACESSO, exigir_papel_no_condominio
 from app.schemas.morador import MoradorCriar, MoradorLer
+from app.schemas.comum import AtivoAtualizar
 from app.services import morador as service
 
 router = APIRouter(
@@ -50,3 +51,22 @@ def listar(
     Filtros opcionais na URL: ?unidade_id=1 e ?apenas_ativos=false.
     """
     return service.listar_moradores(db, condominio_id, unidade_id, apenas_ativos)
+
+
+@router.patch(
+    "/{morador_id}",
+    response_model=MoradorLer,
+    dependencies=[Depends(exigir_papel_no_condominio("admin", "sindico"))],
+    responses={
+        **RESPOSTAS_DE_ACESSO,
+        404: {"description": "Condomínio ou morador não encontrados"},
+    },
+)
+def definir_ativo(
+    condominio_id: int,
+    morador_id: int,
+    dados: AtivoAtualizar,
+    db: Session = Depends(get_db),
+):
+    """Liga ou desliga o cadastro de um morador (por exemplo, ao se mudar)."""
+    return service.definir_ativo(db, condominio_id, morador_id, dados.ativo)

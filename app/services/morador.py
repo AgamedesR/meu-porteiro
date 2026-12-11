@@ -52,3 +52,26 @@ def listar_moradores(
     if apenas_ativos:
         consulta = consulta.where(Morador.ativo.is_(True))
     return list(db.scalars(consulta))
+
+
+def definir_ativo(
+    db: Session, condominio_id: int, morador_id: int, ativo: bool
+) -> Morador:
+    """Liga ou desliga o cadastro de um morador (ex.: quando ele se muda).
+
+    O morador continua no banco, então o histórico de retiradas não se perde,
+    mas ele deixa de aparecer nas listas e de poder receber ou retirar.
+    """
+    exigir_condominio(db, condominio_id)
+    # O join com a unidade confere que o morador é deste condomínio
+    morador = db.scalar(
+        select(Morador)
+        .join(Unidade, Morador.unidade_id == Unidade.id)
+        .where(Morador.id == morador_id, Unidade.condominio_id == condominio_id)
+    )
+    if morador is None:
+        raise NaoEncontrado("Morador não encontrado neste condomínio")
+    morador.ativo = ativo
+    db.commit()
+    db.refresh(morador)
+    return morador

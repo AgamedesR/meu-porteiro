@@ -202,3 +202,139 @@ def test_sem_login_devolve_401(client, condominio):
 
     assert listar.status_code == 401
     assert criar.status_code == 401
+
+
+def definir_acesso(client, condominio_id, usuario_id, ativo, headers):
+    """Atalho para ligar ou desligar o acesso de um usuário."""
+    return client.patch(
+        f"/condominios/{condominio_id}/usuarios/{usuario_id}",
+        json={"ativo": ativo},
+        headers=headers,
+    )
+
+
+def test_sindico_desativa_porteiro_e_ele_perde_o_acesso(
+    client, condominio, headers_sindico
+):
+    porteiro = cadastrar(
+        client, condominio["id"], "Seu José", "porteiro", "seu.jose", headers_sindico
+    ).json()
+    token = client.post(
+        "/auth/login", data={"username": "seu.jose", "password": SENHA}
+    ).json()["access_token"]
+    headers_dele = {"Authorization": f"Bearer {token}"}
+    assert client.get("/auth/eu", headers=headers_dele).status_code == 200
+
+    resposta = definir_acesso(
+        client, condominio["id"], porteiro["id"], False, headers_sindico
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.json()["ativo"] is False
+    # O token que ele já tinha deixa de valer na chamada seguinte
+    assert client.get("/auth/eu", headers=headers_dele).status_code == 401
+    # E ele não consegue entrar de novo
+    login = client.post("/auth/login", data={"username": "seu.jose", "password": SENHA})
+    assert login.status_code == 401
+
+
+def test_desativado_some_da_lista_padrao_e_fica_no_historico(
+    client, condominio, headers_sindico
+):
+    porteiro = cadastrar(
+        client, condominio["id"], "Seu José", "porteiro", "seu.jose", headers_sindico
+    ).json()
+    definir_acesso(client, condominio["id"], porteiro["id"], False, headers_sindico)
+
+    url = f"/condominios/{condominio['id']}/usuarios"
+    ativos = client.get(url, headers=headers_sindico).json()
+    todos = client.get(url, params={"apenas_ativos": False}, headers=headers_sindico).json()
+
+    assert [u["login"] for u in ativos] == ["sandra.sindica"]
+    assert sorted(u["login"] for u in todos) == ["sandra.sindica", "seu.jose"]
+
+
+def test_reativa_usuario(client, condominio, headers_sindico):
+    porteiro = cadastrar(
+        client, condominio["id"], "Seu José", "porteiro", "seu.jose", headers_sindico
+    ).json()
+    definir_acesso(client, condominio["id"], porteiro["id"], False, headers_sindico)
+
+    resposta = definir_acesso(
+        client, condominio["id"], porteiro["id"], True, headers_sindico
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.json()["ativo"] is True
+    login = client.post("/auth/login", data={"username": "seu.jose", "password": SENHA})
+    assert login.status_code == 200
+
+
+def test_sindico_nao_altera_sindico(client, condominio, headers_admin, headers_sindico):
+    outra = cadastrar(
+        client, condominio["id"], "Outra", "sindico", "outra.sindica", headers_admin
+    ).json()
+
+    resposta = definir_acesso(
+        client, condominio["id"], outra["id"], False, headers_sindico
+    )
+
+    assert resposta.status_code == 403
+
+
+def test_ninguem_altera_o_proprio_acesso(client, condominio, headers_sindico):
+    eu = client.get("/auth/eu", headers=headers_sindico).json()
+
+    resposta = definir_acesso(client, condominio["id"], eu["id"], False, headers_sindico)
+
+    assert resposta.status_code == 403
+
+
+def test_porteiro_nao_altera_acesso(
+    client, condominio, headers_admin, headers_porteiro
+):
+    outro = cadastrar(
+        client, condominio["id"], "Outro", "porteiro", "outro.porteiro", headers_admin
+    ).json()
+
+    resposta = definir_acesso(
+        client, condominio["id"], outro["id"], False, headers_porteiro
+    )
+
+    assert resposta.status_code == 403
+
+
+def test_sindico_nao_altera_usuario_de_outro_predio(
+    client, condominio, outro_condominio, headers_admin, headers_sindico
+):
+    alheio = cadastrar(
+        client, outro_condominio["id"], "Seu Paulo", "porteiro", "seu.paulo", headers_admin
+    ).json()
+
+    pelo_proprio_predio = definir_acesso(
+        client, condominio["id"], alheio["id"], False, headers_sindico
+    )
+    pelo_predio_alheio = definir_acesso(
+        client, outro_condominio["id"], alheio["id"], False, headers_sindico
+    )
+
+    assert pelo_proprio_predio.status_code == 404
+    assert pelo_predio_alheio.status_code == 404
+
+
+def test_admin_desativa_sindico(client, condominio, headers_admin):
+    sindica = cadastrar(
+        client, condominio["id"], "Sandra", "sindico", "sandra", headers_admin
+    ).json()
+
+    resposta = definir_acesso(
+        client, condominio["id"], sindica["id"], False, headers_admin
+    )
+
+    assert resposta.status_code == 200
+
+
+def test_usuario_inexistente_devolve_404(client, condominio, headers_admin):
+    resposta = definir_acesso(client, condominio["id"], 999, False, headers_admin)
+
+    assert resposta.status_code == 404

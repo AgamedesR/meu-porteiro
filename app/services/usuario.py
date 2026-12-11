@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.exceptions import Conflito, SemPermissao
+from app.exceptions import Conflito, NaoEncontrado, SemPermissao
 from app.models.usuario import Usuario
 from app.schemas.usuario import AdminCriar, UsuarioCriar
 from app.seguranca import gerar_hash
@@ -75,3 +75,33 @@ def listar_usuarios(
     if apenas_ativos:
         consulta = consulta.where(Usuario.ativo.is_(True))
     return list(db.scalars(consulta))
+
+
+def definir_ativo(
+    db: Session,
+    condominio_id: int,
+    usuario_id: int,
+    ativo: bool,
+    quem_altera: Usuario,
+) -> Usuario:
+    """Liga ou desliga o acesso de um usuário do condomínio.
+
+    Desativar não apaga nada: o histórico (quem entregou cada encomenda)
+    continua apontando para o usuário. O token que ele já tinha deixa de
+    valer na chamada seguinte, porque o sistema relê o usuário a cada
+    requisição.
+    """
+    exigir_condominio(db, condominio_id)
+    usuario = db.get(Usuario, usuario_id)
+    if usuario is None or usuario.condominio_id != condominio_id:
+        raise NaoEncontrado("Usuário não encontrado neste condomínio")
+    # Evita a pessoa se trancar do lado de fora
+    if usuario.id == quem_altera.id:
+        raise SemPermissao("Você não pode alterar o seu próprio acesso")
+    # Privilégio mínimo: síndicos são gerenciados por administradores
+    if usuario.papel == "sindico" and quem_altera.papel != "admin":
+        raise SemPermissao("Só administradores alteram o acesso de síndicos")
+    usuario.ativo = ativo
+    db.commit()
+    db.refresh(usuario)
+    return usuario
