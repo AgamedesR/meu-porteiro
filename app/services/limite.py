@@ -5,22 +5,18 @@ daquela chave caíram na janela de tempo; passou do máximo, a tentativa é
 recusada (429) sem sequer ser avaliada.
 """
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.exceptions import MuitasTentativas
 from app.models.tentativa import Tentativa
+from app.tempo import agora_utc
 
 # Falhas mais velhas que isso não servem a nenhuma janela e são apagadas,
 # para a tabela não crescer sem fim
 GUARDAR_FALHAS_POR = timedelta(days=1)
-
-
-def agora_utc() -> datetime:
-    """Momento atual em UTC, sem fuso (o formato em que o banco guarda)."""
-    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def exigir_dentro_do_limite(

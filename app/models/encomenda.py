@@ -6,6 +6,7 @@ retirada (4 dígitos, usado na entrega) e os momentos de chegada e de aviso.
 
 from typing import TYPE_CHECKING
 from datetime import datetime
+from app.tempo import agora_utc
 
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -28,7 +29,7 @@ class Encomenda(Base):
     transportadora: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(20), default="recebida")
     codigo_retirada: Mapped[str] = mapped_column(String(4), index=True)
-    recebida_em: Mapped[datetime] = mapped_column(default=datetime.now)
+    recebida_em: Mapped[datetime] = mapped_column(default=agora_utc)
     avisada_em: Mapped[datetime | None]
     observacao: Mapped[str | None] = mapped_column(String(200))
 

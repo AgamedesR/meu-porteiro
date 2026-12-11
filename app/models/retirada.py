@@ -7,6 +7,7 @@ identificado pelo nome.
 
 from typing import TYPE_CHECKING
 from datetime import datetime
+from app.tempo import agora_utc
 
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -23,7 +24,7 @@ class Retirada(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     encomenda_id: Mapped[int] = mapped_column(ForeignKey("encomendas.id"), unique=True)
     porteiro_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
-    retirada_em: Mapped[datetime] = mapped_column(default=datetime.now)
+    retirada_em: Mapped[datetime] = mapped_column(default=agora_utc)
     retirado_por_morador_id: Mapped[int | None] = mapped_column(ForeignKey("moradores.id"))
     retirado_por_nome: Mapped[str | None] = mapped_column(String(120))
 

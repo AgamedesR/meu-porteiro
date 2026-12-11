@@ -1,5 +1,5 @@
 """Schemas da encomenda."""
-from datetime import datetime
+from app.schemas.comum import DataHoraUtc
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -32,8 +32,8 @@ class EncomendaLer(BaseModel):
     observacao: str | None
     status: str
     codigo_retirada: str
-    recebida_em: datetime
-    avisada_em: datetime | None
+    recebida_em: DataHoraUtc
+    avisada_em: DataHoraUtc | None
 
 
 class MoradorResumo(BaseModel):
@@ -56,5 +56,5 @@ class EncomendaConferencia(BaseModel):
     destinatario: str | None
     transportadora: str | None
     observacao: str | None
-    recebida_em: datetime
+    recebida_em: DataHoraUtc
     moradores: list[MoradorResumo]

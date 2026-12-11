@@ -1,5 +1,5 @@
 """Schemas da retirada."""
-from datetime import datetime
+from app.schemas.comum import DataHoraUtc
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -38,6 +38,6 @@ class RetiradaLer(BaseModel):
     id: int
     encomenda_id: int
     porteiro_id: int
-    retirada_em: datetime
+    retirada_em: DataHoraUtc
     retirado_por_morador_id: int | None
     retirado_por_nome: str | None
