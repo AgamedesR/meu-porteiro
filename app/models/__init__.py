@@ -7,3 +7,4 @@ from app.models.encomenda import Encomenda
 from app.models.usuario import Usuario
 from app.models.retirada import Retirada
 from app.models.tentativa import Tentativa
+from app.models.notificacao import Notificacao
