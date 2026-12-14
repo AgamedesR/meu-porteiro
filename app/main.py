@@ -2,11 +2,28 @@
 
 Cria a aplicação FastAPI e registra os routers de cada recurso.
 """
+import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.exceptions import Conflito, MuitasTentativas, NaoAutenticado, NaoEncontrado, SemPermissao
 from app.routers import auth, condominio, encomenda, morador, unidade, usuario
+
+
+def _configurar_logs() -> None:
+    """Mostra no terminal os logs do projeto (inclusive o WhatsApp simulado)."""
+    logger = logging.getLogger("meu_porteiro")
+    if not logger.handlers:
+        manipulador = logging.StreamHandler()
+        manipulador.setFormatter(
+            logging.Formatter("%(levelname)s:     %(name)s: %(message)s")
+        )
+        logger.addHandler(manipulador)
+    logger.setLevel(logging.INFO)
+
+
+_configurar_logs()
+
 
 app = FastAPI(title="Meu Porteiro")
 
