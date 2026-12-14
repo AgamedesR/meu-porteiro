@@ -1,4 +1,5 @@
 """Schemas da encomenda."""
+from typing import Literal
 from app.schemas.comum import DataHoraUtc
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -34,6 +35,19 @@ class EncomendaLer(BaseModel):
     codigo_retirada: str
     recebida_em: DataHoraUtc
     avisada_em: DataHoraUtc | None
+
+
+class AvisoLer(BaseModel):
+    """O resultado do aviso a um morador. Sem telefone e sem o código."""
+
+    morador: str
+    status: Literal["enviada", "falhou", "pendente"]
+
+
+class EncomendaRegistrada(EncomendaLer):
+    """A encomenda recém-registrada, com o resultado dos avisos aos moradores."""
+
+    avisos: list[AvisoLer]
 
 
 class MoradorResumo(BaseModel):

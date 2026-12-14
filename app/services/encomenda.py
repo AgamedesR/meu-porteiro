@@ -1,16 +1,20 @@
 """Regras de negócio da encomenda."""
 import secrets
+import logging
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.usuario import Usuario
+from app.models.notificacao import Notificacao
 from app.services import limite
 from app.exceptions import Conflito, NaoEncontrado
 from app.models.encomenda import Encomenda
 from app.models.morador import Morador
 from app.models.unidade import Unidade
-from app.schemas.encomenda import EncomendaConferencia, EncomendaCriar, MoradorResumo
+from app.schemas.encomenda import AvisoLer, EncomendaConferencia, EncomendaCriar, EncomendaLer, EncomendaRegistrada, MoradorResumo
+from app.services.aviso import avisar_moradores
+from app.whatsapp import EnviadorDeMensagens
 from app.services.comum import exigir_condominio
 
 # Uma encomenda está "aberta" enquanto ainda não foi retirada
@@ -20,6 +24,9 @@ TENTATIVAS_DE_CODIGO = 20
 # Depois de 5 códigos errados em 10 minutos, o porteiro fica bloqueado
 MAXIMO_DE_FALHAS_DE_CODIGO = 5
 JANELA_DE_CODIGO_EM_MINUTOS = 10
+
+
+logger = logging.getLogger("meu_porteiro.encomenda")
 
 
 def gerar_codigo_retirada(db: Session, condominio_id: int) -> str:
@@ -172,3 +179,39 @@ def buscar_aberta_por_codigo(
         recebida_em=encomenda.recebida_em,
         moradores=[MoradorResumo(id=m.id, nome=m.nome) for m in ativos],
     )
+
+
+def registrar_e_avisar(
+    db: Session,
+    condominio_id: int,
+    dados: EncomendaCriar,
+    enviador: EnviadorDeMensagens,
+) -> EncomendaRegistrada:
+    """Registra a encomenda e avisa os moradores.
+
+    O registro vem primeiro e já está gravado quando o aviso começa: nenhuma
+    falha de aviso desfaz uma encomenda que de fato chegou.
+    """
+    encomenda = registrar_encomenda(db, condominio_id, dados)
+
+    try:
+        avisar_moradores(db, encomenda, enviador)
+    except Exception:
+        # Aqui a captura ampla é de propósito. Uma falha esperada de envio já
+        # vira registro dentro de avisar_moradores; este é o erro inesperado
+        # (um bug, o canal fora do ar). A encomenda já está na portaria, e
+        # devolver erro faria o porteiro registrar de novo, duplicando.
+        # A notificação fica "pendente" e o erro vai para o log.
+        logger.exception("Erro inesperado ao avisar a encomenda %s", encomenda.id)
+        db.rollback()
+
+    notificacoes = list(
+        db.scalars(
+            select(Notificacao)
+            .where(Notificacao.encomenda_id == encomenda.id)
+            .order_by(Notificacao.id)
+        )
+    )
+    avisos = [AvisoLer(morador=n.morador.nome, status=n.status) for n in notificacoes]
+    base = EncomendaLer.model_validate(encomenda)
+    return EncomendaRegistrada(**base.model_dump(), avisos=avisos)

@@ -5,12 +5,16 @@ atualizada com o resultado. Assim nada se perde se o envio falhar ou o servidor
 cair. O telefone é uma cópia do que o morador tinha na hora, no formato do WhatsApp.
 """
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import ForeignKey, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 from app.tempo import agora_utc
+
+if TYPE_CHECKING:
+    from app.models.morador import Morador
 
 
 class Notificacao(Base):
@@ -27,3 +31,5 @@ class Notificacao(Base):
     erro: Mapped[str | None] = mapped_column(String(300))
     criada_em: Mapped[datetime] = mapped_column(default=agora_utc)
     enviada_em: Mapped[datetime | None]
+
+    morador: Mapped["Morador"] = relationship()

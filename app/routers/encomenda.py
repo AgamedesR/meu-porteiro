@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.dependencias import RESPOSTAS_DE_ACESSO, exigir_papel_no_condominio
 from app.models.usuario import Usuario
-from app.schemas.encomenda import EncomendaConferencia, EncomendaCriar, EncomendaLer
+from app.schemas.encomenda import EncomendaConferencia, EncomendaCriar, EncomendaLer, EncomendaRegistrada
+from app.whatsapp import EnviadorDeMensagens, obter_enviador
 from app.schemas.retirada import RetiradaCriar, RetiradaLer
 from app.services import encomenda as service
 from app.services import retirada as service_retirada
@@ -26,7 +27,7 @@ TODA_A_EQUIPE = Depends(exigir_papel_no_condominio("admin", "sindico", "porteiro
 
 @router.post(
     "",
-    response_model=EncomendaLer,
+    response_model=EncomendaRegistrada,
     status_code=status.HTTP_201_CREATED,
     dependencies=[SO_PORTEIRO],
     responses={
@@ -36,10 +37,17 @@ TODA_A_EQUIPE = Depends(exigir_papel_no_condominio("admin", "sindico", "porteiro
     },
 )
 def registrar(
-    condominio_id: int, dados: EncomendaCriar, db: Session = Depends(get_db)
+    condominio_id: int,
+    dados: EncomendaCriar,
+    db: Session = Depends(get_db),
+    enviador: EnviadorDeMensagens = Depends(obter_enviador),
 ):
-    """Registra a chegada de uma encomenda e gera o código de retirada."""
-    return service.registrar_encomenda(db, condominio_id, dados)
+    """Registra a chegada, gera o código e avisa os moradores por WhatsApp.
+
+    A encomenda é gravada primeiro. Se o aviso falhar, ela continua
+    registrada, e a resposta diz quem não foi avisado.
+    """
+    return service.registrar_e_avisar(db, condominio_id, dados, enviador)
 
 
 @router.get(

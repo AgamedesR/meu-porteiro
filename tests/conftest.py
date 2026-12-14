@@ -1,7 +1,7 @@
 """Preparações compartilhadas pelos testes.
 
 Cada teste recebe uma API ligada a um banco SQLite em memória, criado do
-zero e descartado no fim, o que isola os testes uns dos outros.
+zero e descartado no fim, e a um canal de WhatsApp de mentira.
 """
 import os
 
@@ -24,8 +24,31 @@ from app.main import app
 from app.models.usuario import Usuario
 from app.schemas.usuario import AdminCriar, UsuarioCriar
 from app.services import usuario as service_usuario
+from app.whatsapp import FalhaNoEnvio, obter_enviador
 
 SENHA_DE_TESTE = "senha-de-teste-123"
+
+
+class EnviadorDeTeste:
+    """Canal de WhatsApp de mentira: guarda o que recebeu e pode falhar.
+
+    - falhar_para: telefones para os quais o envio falha (FalhaNoEnvio)
+    - quebrar: faz qualquer envio levantar um erro inesperado
+    """
+
+    canal = "teste"
+
+    def __init__(self):
+        self.enviadas = []
+        self.falhar_para = set()
+        self.quebrar = False
+
+    def enviar(self, telefone, texto):
+        if self.quebrar:
+            raise RuntimeError("o servidor do WhatsApp caiu")
+        if telefone in self.falhar_para:
+            raise FalhaNoEnvio("número inválido")
+        self.enviadas.append((telefone, texto))
 
 
 def entrar(client, login):
@@ -52,8 +75,14 @@ def fabrica_de_sessoes():
 
 
 @pytest.fixture()
-def client(fabrica_de_sessoes):
-    """Cliente HTTP de teste, ligado ao banco novo em memória."""
+def enviador():
+    """O canal de envio de mentira usado pela API durante o teste."""
+    return EnviadorDeTeste()
+
+
+@pytest.fixture()
+def client(fabrica_de_sessoes, enviador):
+    """Cliente HTTP de teste, ligado ao banco novo e ao canal de mentira."""
 
     def get_db_de_teste():
         db = fabrica_de_sessoes()
@@ -62,8 +91,9 @@ def client(fabrica_de_sessoes):
         finally:
             db.close()
 
-    # Troca o get_db real pelo de teste, só enquanto o teste roda
+    # Troca o banco e o canal de envio reais pelos de teste, só durante o teste
     app.dependency_overrides[get_db] = get_db_de_teste
+    app.dependency_overrides[obter_enviador] = lambda: enviador
     with TestClient(app) as cliente:
         yield cliente
     app.dependency_overrides.clear()
