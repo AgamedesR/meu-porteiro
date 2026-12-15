@@ -104,6 +104,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | `DATABASE_URL` | Onde fica o banco (padrão: um arquivo SQLite) |
 | `SECRET_KEY` | Assina os tokens de login. Mínimo de 32 caracteres, e o sistema não inicia sem ela |
 | `TOKEN_EXPIRA_EM_MINUTOS` | Duração do login (padrão: 480, um turno de 8 horas) |
+| `SIMULADOR_ATIVO` | Só para desenvolvimento: finge o envio de WhatsApp e liga a caixa de entrada simulada. Em produção, deixe false. |
 
 O `.env` guarda segredos e **não vai para o Git**. No Linux ou macOS, use `cp .env.example .env`.
 
@@ -156,6 +157,7 @@ Os testes usam um banco em memória e não mexem no seu `meu_porteiro.db`. Levam
 - **Mínimo necessário**: o porteiro vê os moradores por unidade, só com nome, sem telefone.
 - **Desativar em vez de apagar**, para o histórico de entregas nunca se perder.
 - **Horários** gravados e devolvidos em UTC.
+- **O Código de Retirada** só é conhecido pelo morador (chega por mensagem) e nunca é devolvido pela API.
 
 ## Estrutura
 
@@ -211,9 +213,10 @@ Cada rota segue o caminho `router → service → model`: o router recebe a requ
 - [x] Limite de tentativas de login e de código
 - [x] Desativar usuários e moradores
 - [x] Horários em UTC
-- [ ] Mockups da tela do porteiro e validação no prédio
+- [x] Mockups da tela do porteiro e validação no prédio
 - [ ] Tela do porteiro (PWA)
-- [ ] Aviso aos moradores (WhatsApp)
+- [x] Aviso aos moradores (Simulado)
+- [ ] Aviso aos moradores (Whatsapp)
 - [ ] Relatório em PDF
 - [ ] PostgreSQL, Docker e deploy
 - [ ] Leitura da etiqueta por OCR
