@@ -11,6 +11,7 @@ import os
 os.environ.setdefault(
     "SECRET_KEY", "chave-so-para-testes-0123456789-abcdefghij-xyz"
 )
+os.environ.setdefault("SIMULADOR_ATIVO", "true")
 
 import pytest
 from fastapi.testclient import TestClient

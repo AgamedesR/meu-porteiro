@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     # e o mínimo de 32 caracteres barra chaves fracas
     secret_key: str = Field(min_length=32)
     token_expira_em_minutos: int = 480
+    # Só para desenvolvimento: finge o envio de WhatsApp e liga a caixa de
+    # entrada simulada. Desligado por padrão, para um servidor esquecido sem
+    # essa configuração nunca fingir que avisou os moradores
+    simulador_ativo: bool = False
     model_config = SettingsConfigDict(env_file=".env")
 
 

@@ -1,5 +1,8 @@
 """Testes do aviso aos moradores ao registrar uma encomenda pela API."""
 import pytest
+from app.config import settings
+from app.main import app
+from app.whatsapp import obter_enviador
 
 TEL_ANA = "5583988880000"
 TEL_MARIA = "5583999990000"
@@ -179,3 +182,22 @@ def test_modo_destinatario_primeiro_avisa_so_o_destinatario(
 
     assert corpo["avisos"] == [{"morador": "Ana", "status": "enviada"}]
     assert [telefone for telefone, _ in enviador.enviadas] == [TEL_ANA]
+
+
+def test_sem_o_simulador_o_aviso_falha_de_forma_honesta(
+    client, condominio, unidade, moradores, headers_porteiro, monkeypatch
+):
+    # Volta ao canal de envio de verdade, com o simulador desligado
+    app.dependency_overrides.pop(obter_enviador)
+    monkeypatch.setattr(settings, "simulador_ativo", False)
+
+    resposta = registrar(
+        client, condominio["id"], headers_porteiro, unidade_id=unidade["id"]
+    )
+
+    # A encomenda é registrada, mas ninguém foi avisado, e o sistema diz isso
+    assert resposta.status_code == 201
+    corpo = resposta.json()
+    assert [a["status"] for a in corpo["avisos"]] == ["falhou", "falhou"]
+    assert corpo["status"] == "recebida"
+    assert corpo["avisada_em"] is None

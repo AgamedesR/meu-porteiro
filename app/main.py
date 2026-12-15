@@ -7,7 +7,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.exceptions import Conflito, MuitasTentativas, NaoAutenticado, NaoEncontrado, SemPermissao
-from app.routers import auth, condominio, encomenda, morador, unidade, usuario
+from app.config import settings
+from app.routers import auth, condominio, encomenda, morador, simulador, unidade, usuario
 
 
 def _configurar_logs() -> None:
@@ -72,6 +73,11 @@ app.include_router(morador.router)
 app.include_router(usuario.router)
 app.include_router(encomenda.router)
 app.include_router(auth.router)
+
+# A caixa de entrada do WhatsApp simulado só existe com o simulador ligado
+if settings.simulador_ativo:
+    app.include_router(simulador.router)
+
 
 @app.get("/saude")
 def saude():
