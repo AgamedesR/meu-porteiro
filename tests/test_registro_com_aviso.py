@@ -35,7 +35,13 @@ def moradores(client, condominio, unidade, headers_admin):
 
 
 def test_registrar_avisa_os_moradores_da_unidade(
-    client, condominio, unidade, moradores, headers_porteiro, enviador
+    client,
+    condominio,
+    unidade,
+    moradores,
+    headers_porteiro,
+    enviador,
+    codigo_da_encomenda,
 ):
     resposta = registrar(
         client,
@@ -56,7 +62,8 @@ def test_registrar_avisa_os_moradores_da_unidade(
     assert corpo["avisada_em"] is not None
     assert [telefone for telefone, _ in enviador.enviadas] == [TEL_ANA, TEL_MARIA]
     texto = enviador.enviadas[0][1]
-    assert corpo["codigo_retirada"] in texto
+    # O código vai na mensagem ao morador, e não na resposta ao porteiro
+    assert codigo_da_encomenda(corpo["id"]) in texto
     assert "*Maria*" in texto
 
 

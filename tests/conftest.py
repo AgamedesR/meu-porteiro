@@ -22,6 +22,7 @@ import app.models  # noqa: F401  (registra os modelos no Base)
 from app.db import Base, get_db
 from app.main import app
 from app.models.usuario import Usuario
+from app.models.encomenda import Encomenda
 from app.schemas.usuario import AdminCriar, UsuarioCriar
 from app.services import usuario as service_usuario
 from app.whatsapp import FalhaNoEnvio, obter_enviador
@@ -171,6 +172,21 @@ def headers_porteiro(condominio, novo_usuario):
 def porteiro(client, headers_porteiro):
     """Os dados do porteiro do primeiro condomínio (quem está logado)."""
     return client.get("/auth/eu", headers=headers_porteiro).json()
+
+
+@pytest.fixture()
+def codigo_da_encomenda(fabrica_de_sessoes):
+    """Lê o código de retirada direto do banco.
+
+    A API não devolve mais o código (só o morador o conhece, por mensagem),
+    então o teste o lê por dentro para fazer o papel do morador.
+    """
+
+    def ler(encomenda_id):
+        with fabrica_de_sessoes() as db:
+            return db.get(Encomenda, encomenda_id).codigo_retirada
+
+    return ler
 
 
 @pytest.fixture()

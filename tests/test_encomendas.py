@@ -37,8 +37,8 @@ def cadastrar_morador(client, condominio_id, unidade_id, nome, headers):
     ).json()
 
 
-def test_porteiro_registra_encomenda_com_codigo_de_4_digitos(
-    client, condominio, unidade, headers_porteiro
+def test_porteiro_registra_encomenda_e_o_codigo_nao_aparece_na_resposta(
+    client, condominio, unidade, headers_porteiro, codigo_da_encomenda
 ):
     resposta = registrar(
         client,
@@ -52,8 +52,11 @@ def test_porteiro_registra_encomenda_com_codigo_de_4_digitos(
     corpo = resposta.json()
     assert corpo["status"] == "recebida"
     assert corpo["avisada_em"] is None
-    assert len(corpo["codigo_retirada"]) == 4
-    assert corpo["codigo_retirada"].isdigit()
+    # O código só o morador conhece: sai por mensagem, nunca na resposta
+    assert "codigo_retirada" not in corpo
+    codigo = codigo_da_encomenda(corpo["id"])
+    assert len(codigo) == 4
+    assert codigo.isdigit()
 
 
 def test_registra_com_destinatario_da_unidade(
@@ -137,14 +140,16 @@ def test_ignora_status_enviado_pelo_cliente(
 
 
 def test_codigos_das_encomendas_abertas_nao_se_repetem(
-    client, condominio, unidade, headers_porteiro
+    client, condominio, unidade, headers_porteiro, codigo_da_encomenda
 ):
-    codigos = [
+    ids = [
         registrar(
             client, condominio["id"], headers_porteiro, unidade_id=unidade["id"]
-        ).json()["codigo_retirada"]
+        ).json()["id"]
         for _ in range(30)
     ]
+
+    codigos = [codigo_da_encomenda(encomenda_id) for encomenda_id in ids]
 
     assert len(set(codigos)) == 30
 
@@ -265,7 +270,7 @@ def test_sindico_e_admin_podem_listar(
 
 
 def test_confere_encomenda_pelo_codigo(
-    client, condominio, unidade, headers_admin, headers_porteiro
+    client, condominio, unidade, headers_admin, headers_porteiro, codigo_da_encomenda
 ):
     maria = cadastrar_morador(
         client, condominio["id"], unidade["id"], "Maria", headers_admin
@@ -279,10 +284,9 @@ def test_confere_encomenda_pelo_codigo(
         destinatario_id=maria["id"],
         transportadora="Correios",
     ).json()
+    codigo = codigo_da_encomenda(encomenda["id"])
 
-    resposta = conferir(
-        client, condominio["id"], encomenda["codigo_retirada"], headers_porteiro
-    )
+    resposta = conferir(client, condominio["id"], codigo, headers_porteiro)
 
     assert resposta.status_code == 200
     corpo = resposta.json()
@@ -294,23 +298,22 @@ def test_confere_encomenda_pelo_codigo(
 
 
 def test_conferencia_nao_expoe_telefones(
-    client, condominio, unidade, headers_admin, headers_porteiro
+    client, condominio, unidade, headers_admin, headers_porteiro, codigo_da_encomenda
 ):
     cadastrar_morador(client, condominio["id"], unidade["id"], "Maria", headers_admin)
     encomenda = registrar(
         client, condominio["id"], headers_porteiro, unidade_id=unidade["id"]
     ).json()
+    codigo = codigo_da_encomenda(encomenda["id"])
 
-    corpo = conferir(
-        client, condominio["id"], encomenda["codigo_retirada"], headers_porteiro
-    ).json()
+    corpo = conferir(client, condominio["id"], codigo, headers_porteiro).json()
 
     assert corpo["moradores"]
     assert all("telefone" not in m for m in corpo["moradores"])
 
 
 def test_usa_o_nome_da_etiqueta_quando_nao_ha_destinatario_cadastrado(
-    client, condominio, unidade, headers_porteiro
+    client, condominio, unidade, headers_porteiro, codigo_da_encomenda
 ):
     encomenda = registrar(
         client,
@@ -319,10 +322,9 @@ def test_usa_o_nome_da_etiqueta_quando_nao_ha_destinatario_cadastrado(
         unidade_id=unidade["id"],
         destinatario_nome="Joana (etiqueta)",
     ).json()
+    codigo = codigo_da_encomenda(encomenda["id"])
 
-    corpo = conferir(
-        client, condominio["id"], encomenda["codigo_retirada"], headers_porteiro
-    ).json()
+    corpo = conferir(client, condominio["id"], codigo, headers_porteiro).json()
 
     assert corpo["destinatario"] == "Joana (etiqueta)"
 
@@ -335,7 +337,13 @@ def test_codigo_inexistente_devolve_404(client, condominio, headers_porteiro):
 
 
 def test_codigo_de_outro_condominio_nao_e_encontrado(
-    client, condominio, unidade, outro_condominio, headers_porteiro, novo_usuario
+    client,
+    condominio,
+    unidade,
+    outro_condominio,
+    headers_porteiro,
+    novo_usuario,
+    codigo_da_encomenda,
 ):
     porteiro_do_outro = novo_usuario(
         outro_condominio["id"], "porteiro", "porteiro.do.outro"
@@ -343,10 +351,9 @@ def test_codigo_de_outro_condominio_nao_e_encontrado(
     encomenda = registrar(
         client, condominio["id"], headers_porteiro, unidade_id=unidade["id"]
     ).json()
+    codigo = codigo_da_encomenda(encomenda["id"])
 
-    resposta = conferir(
-        client, outro_condominio["id"], encomenda["codigo_retirada"], porteiro_do_outro
-    )
+    resposta = conferir(client, outro_condominio["id"], codigo, porteiro_do_outro)
 
     assert resposta.status_code == 404
 
@@ -363,3 +370,17 @@ def test_sindico_nao_confere_codigo(client, condominio, headers_sindico):
     resposta = conferir(client, condominio["id"], "0000", headers_sindico)
 
     assert resposta.status_code == 403
+
+
+def test_listagem_nao_expoe_o_codigo(
+    client, condominio, unidade, headers_porteiro, headers_sindico, headers_admin
+):
+    registrar(client, condominio["id"], headers_porteiro, unidade_id=unidade["id"])
+
+    for headers in (headers_porteiro, headers_sindico, headers_admin):
+        lista = client.get(
+            f"/condominios/{condominio['id']}/encomendas", headers=headers
+        ).json()
+
+        assert len(lista) == 1
+        assert all("codigo_retirada" not in e for e in lista)

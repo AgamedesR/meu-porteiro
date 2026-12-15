@@ -26,12 +26,14 @@ def test_recebida_em_sai_em_utc(client, condominio, unidade, headers_porteiro):
     assert parece_agora_em_utc(corpo["recebida_em"])
 
 
-def test_retirada_em_sai_em_utc(client, condominio, unidade, headers_porteiro):
+def test_retirada_em_sai_em_utc(
+    client, condominio, unidade, headers_porteiro, codigo_da_encomenda
+):
     encomenda = registrar(client, condominio, unidade, headers_porteiro)
+    codigo = codigo_da_encomenda(encomenda["id"])
 
     retirada = client.post(
-        f"/condominios/{condominio['id']}/encomendas/codigo/"
-        f"{encomenda['codigo_retirada']}/retirada",
+        f"/condominios/{condominio['id']}/encomendas/codigo/{codigo}/retirada",
         json={"retirado_por_nome": "Vizinho"},
         headers=headers_porteiro,
     ).json()

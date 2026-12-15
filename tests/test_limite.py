@@ -1,5 +1,6 @@
 """Testes do limite de tentativas erradas (login e código de retirada)."""
 from datetime import timedelta
+import pytest
 
 from app.models.tentativa import Tentativa
 from app.services.limite import agora_utc
@@ -27,18 +28,6 @@ def retirar(client, condominio_id, codigo, headers):
         json={"retirado_por_nome": "Vizinho"},
         headers=headers,
     )
-
-
-def registrar_e_separar_um_codigo_errado(client, condominio, unidade, headers):
-    """Registra uma encomenda e devolve (código certo, um código que não existe)."""
-    encomenda = client.post(
-        f"/condominios/{condominio['id']}/encomendas",
-        json={"unidade_id": unidade["id"]},
-        headers=headers,
-    ).json()
-    certo = encomenda["codigo_retirada"]
-    errado = "0000" if certo != "0000" else "0001"
-    return certo, errado
 
 
 def test_bloqueia_o_login_depois_de_5_senhas_erradas(
@@ -101,12 +90,23 @@ def test_falhas_antigas_nao_bloqueiam(
     assert tentar_login(client, "seu.jose", SENHA).status_code == 200
 
 
+@pytest.fixture()
+def codigos(client, condominio, unidade, headers_porteiro, codigo_da_encomenda):
+    """Um código que existe (certo) e um que não existe (errado)."""
+    encomenda = client.post(
+        f"/condominios/{condominio['id']}/encomendas",
+        json={"unidade_id": unidade["id"]},
+        headers=headers_porteiro,
+    ).json()
+    certo = codigo_da_encomenda(encomenda["id"])
+    errado = "0000" if certo != "0000" else "0001"
+    return certo, errado
+
+
 def test_bloqueia_o_porteiro_depois_de_5_codigos_errados(
-    client, condominio, unidade, headers_porteiro
+    client, condominio, headers_porteiro, codigos
 ):
-    certo, errado = registrar_e_separar_um_codigo_errado(
-        client, condominio, unidade, headers_porteiro
-    )
+    certo, errado = codigos
 
     for _ in range(5):
         assert conferir(client, condominio["id"], errado, headers_porteiro).status_code == 404
@@ -118,11 +118,9 @@ def test_bloqueia_o_porteiro_depois_de_5_codigos_errados(
 
 
 def test_conferir_e_retirar_contam_juntos(
-    client, condominio, unidade, headers_porteiro
+    client, condominio, headers_porteiro, codigos
 ):
-    certo, errado = registrar_e_separar_um_codigo_errado(
-        client, condominio, unidade, headers_porteiro
-    )
+    certo, errado = codigos
 
     for _ in range(3):
         conferir(client, condominio["id"], errado, headers_porteiro)
@@ -134,12 +132,10 @@ def test_conferir_e_retirar_contam_juntos(
 
 
 def test_bloqueio_do_codigo_vale_so_para_o_porteiro_que_errou(
-    client, condominio, unidade, headers_porteiro, novo_usuario
+    client, condominio, headers_porteiro, novo_usuario, codigos
 ):
     outro = novo_usuario(condominio["id"], "porteiro", "outro.porteiro")
-    certo, errado = registrar_e_separar_um_codigo_errado(
-        client, condominio, unidade, headers_porteiro
-    )
+    certo, errado = codigos
 
     for _ in range(5):
         conferir(client, condominio["id"], errado, headers_porteiro)
@@ -148,11 +144,9 @@ def test_bloqueio_do_codigo_vale_so_para_o_porteiro_que_errou(
 
 
 def test_codigo_certo_nao_zera_as_falhas(
-    client, condominio, unidade, headers_porteiro
+    client, condominio, headers_porteiro, codigos
 ):
-    certo, errado = registrar_e_separar_um_codigo_errado(
-        client, condominio, unidade, headers_porteiro
-    )
+    certo, errado = codigos
 
     for _ in range(4):
         conferir(client, condominio["id"], errado, headers_porteiro)

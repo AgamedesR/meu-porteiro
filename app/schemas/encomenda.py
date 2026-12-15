@@ -20,7 +20,11 @@ class EncomendaCriar(BaseModel):
 
 
 class EncomendaLer(BaseModel):
-    """Dados devolvidos sobre uma encomenda."""
+    """Dados devolvidos sobre uma encomenda.
+
+    O código de retirada NÃO está aqui de propósito: só o morador o conhece
+    (ele chega por mensagem), e quem registra ou lista nunca o vê.
+    """
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -32,7 +36,6 @@ class EncomendaLer(BaseModel):
     transportadora: str | None
     observacao: str | None
     status: str
-    codigo_retirada: str
     recebida_em: DataHoraUtc
     avisada_em: DataHoraUtc | None
 

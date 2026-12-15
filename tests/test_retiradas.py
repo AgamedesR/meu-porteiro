@@ -58,11 +58,16 @@ def morador(client, condominio, unidade, headers_admin):
 
 
 @pytest.fixture()
-def encomenda(client, condominio, unidade, headers_porteiro):
-    """Uma encomenda aberta na unidade 901."""
-    return registrar(
+def encomenda(client, condominio, unidade, headers_porteiro, codigo_da_encomenda):
+    """Uma encomenda aberta na unidade 901, com o código lido do banco.
+
+    A API não devolve o código (só o morador o conhece). O teste o lê por
+    dentro para fazer o papel do morador que o diz ao porteiro.
+    """
+    corpo = registrar(
         client, condominio["id"], headers_porteiro, unidade_id=unidade["id"]
     ).json()
+    return {**corpo, "codigo_retirada": codigo_da_encomenda(corpo["id"])}
 
 
 def test_confirma_retirada_por_morador(
@@ -308,7 +313,7 @@ def test_rejeita_codigo_com_formato_invalido(client, condominio, headers_porteir
 
 
 def test_ciclo_completo_registrar_conferir_retirar(
-    client, condominio, unidade, morador, headers_porteiro
+    client, condominio, unidade, morador, headers_porteiro, codigo_da_encomenda
 ):
     url = f"/condominios/{condominio['id']}/encomendas"
 
@@ -321,7 +326,8 @@ def test_ciclo_completo_registrar_conferir_retirar(
         destinatario_id=morador["id"],
         transportadora="Correios",
     ).json()
-    codigo = encomenda["codigo_retirada"]
+    # O código chega ao morador por mensagem; aqui o lemos do banco
+    codigo = codigo_da_encomenda(encomenda["id"])
 
     # 2. A encomenda aparece entre as abertas
     assert [e["id"] for e in client.get(url, headers=headers_porteiro).json()] == [
@@ -353,7 +359,7 @@ def test_ciclo_completo_registrar_conferir_retirar(
 
 
 def test_codigo_volta_a_ficar_livre_depois_da_retirada(
-    client, condominio, unidade, headers_porteiro, monkeypatch
+    client, condominio, unidade, headers_porteiro, monkeypatch, codigo_da_encomenda
 ):
     # Força o sorteio a devolver sempre 4363, para provocar a colisão de propósito
     monkeypatch.setattr(secrets, "randbelow", lambda limite: 4363)
@@ -361,7 +367,7 @@ def test_codigo_volta_a_ficar_livre_depois_da_retirada(
     primeira = registrar(
         client, condominio["id"], headers_porteiro, unidade_id=unidade["id"]
     )
-    assert primeira.json()["codigo_retirada"] == "4363"
+    assert codigo_da_encomenda(primeira.json()["id"]) == "4363"
 
     # Com o 4363 ocupado e o sorteio sempre repetindo, não há código livre
     bloqueada = registrar(
@@ -378,4 +384,4 @@ def test_codigo_volta_a_ficar_livre_depois_da_retirada(
         client, condominio["id"], headers_porteiro, unidade_id=unidade["id"]
     )
     assert segunda.status_code == 201
-    assert segunda.json()["codigo_retirada"] == "4363"
+    assert codigo_da_encomenda(segunda.json()["id"]) == "4363"
