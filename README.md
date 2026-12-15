@@ -206,19 +206,19 @@ Cada rota segue o caminho `router → service → model`: o router recebe a requ
 
 ## Roteiro
 
-- [x] Condomínios, unidades, moradores e usuários
-- [x] Registro de encomendas com código de retirada
-- [x] Conferência e confirmação da retirada (em uma única transação)
-- [x] Login com token JWT
-- [x] Permissões por papel (administrador, síndico e porteiro)
-- [x] Limite de tentativas de login e de código
-- [x] Desativar usuários e moradores
-- [x] Horários em UTC
-- [x] Mockups da tela do porteiro e validação no prédio
-- [ ] Tela do porteiro (PWA)
-- [x] Aviso aos moradores (Simulado)
-- [x] Reenvio do aviso aos moradores
-- [ ] Aviso aos moradores (Whatsapp)
-- [ ] Relatório em PDF
-- [ ] PostgreSQL, Docker e deploy
-- [ ] Leitura da etiqueta por OCR
+- ✅ Condomínios, unidades, moradores e usuários
+- ✅ Registro de encomendas com código de retirada
+- ✅ Conferência e confirmação da retirada (em uma única transação)
+- ✅ Login com token JWT
+- ✅ Permissões por papel (administrador, síndico e porteiro)
+- ✅ Limite de tentativas de login e de código
+- ✅ Desativar usuários e moradores
+- ✅ Horários em UTC
+- ✅ Mockups da tela do porteiro e validação no prédio
+- ❌ Tela do porteiro (PWA)
+- ✅ Aviso aos moradores (Simulado)
+- ✅ Reenvio do aviso aos moradores
+- ❌ Aviso aos moradores (Whatsapp)
+- ❌ Relatório em PDF
+- ❌ PostgreSQL, Docker e deploy
+- ❌ Leitura da etiqueta por OCR
