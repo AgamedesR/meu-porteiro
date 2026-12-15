@@ -23,7 +23,7 @@ def telefone_internacional(telefone: str) -> str:
     return telefone if len(telefone) >= 12 else f"55{telefone}"
 
 
-def _quem_avisar(db: Session, encomenda: Encomenda) -> tuple[list[Morador], bool]:
+def quem_avisar(db: Session, encomenda: Encomenda) -> tuple[list[Morador], bool]:
     """Devolve os moradores a avisar e se o aviso vai para todos da unidade."""
     ativos = list(
         db.scalars(
@@ -63,15 +63,24 @@ def montar_mensagem(encomenda: Encomenda, para_todos: bool) -> str:
 
 
 def avisar_moradores(
-    db: Session, encomenda: Encomenda, enviador: EnviadorDeMensagens
+    db: Session,
+    encomenda: Encomenda,
+    enviador: EnviadorDeMensagens,
+    moradores: list[Morador] | None = None,
+    para_todos: bool = True,
 ) -> list[Notificacao]:
     """Avisa os moradores da encomenda e registra o resultado de cada tentativa.
+
+    Sem `moradores`, avisa quem o modo de aviso do condomínio manda avisar. No
+    reenvio, quem chama passa a lista escolhida (e se o aviso vale para todos
+    da unidade, o que muda o texto).
 
     Uma falha de envio não levanta erro: fica registrada na notificação, e os
     outros moradores continuam sendo avisados. Um erro inesperado do enviador
     interrompe o processo e deixa a notificação "pendente", para ser reenviada.
     """
-    moradores, para_todos = _quem_avisar(db, encomenda)
+    if moradores is None:
+        moradores, para_todos = quem_avisar(db, encomenda)
     texto = montar_mensagem(encomenda, para_todos)
 
     notificacoes = []
