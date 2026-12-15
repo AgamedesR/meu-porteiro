@@ -53,6 +53,13 @@ class EncomendaRegistrada(EncomendaLer):
     avisos: list[AvisoLer]
 
 
+class ReenvioLer(BaseModel):
+    """O resultado de um reenvio: a situação da encomenda e os avisos desta rodada."""
+
+    status: str
+    avisos: list[AvisoLer]
+
+
 class MoradorResumo(BaseModel):
     """Só o necessário sobre um morador para o porteiro conferir quem retira."""
 

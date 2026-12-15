@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.dependencias import RESPOSTAS_DE_ACESSO, exigir_papel_no_condominio
 from app.models.usuario import Usuario
-from app.schemas.encomenda import EncomendaConferencia, EncomendaCriar, EncomendaLer, EncomendaRegistrada
+from app.schemas.encomenda import EncomendaConferencia, EncomendaCriar, EncomendaLer, EncomendaRegistrada, ReenvioLer
+from app.services import reenvio as service_reenvio
 from app.whatsapp import EnviadorDeMensagens, obter_enviador
 from app.schemas.retirada import RetiradaCriar, RetiradaLer
 from app.services import encomenda as service
@@ -115,4 +116,33 @@ def confirmar_retirada(
     """
     return service_retirada.confirmar_retirada(
         db, condominio_id, codigo, dados, porteiro
+    )
+
+
+@router.post(
+    "/{encomenda_id}/avisos",
+    response_model=ReenvioLer,
+    dependencies=[SO_PORTEIRO],
+    responses={
+        **RESPOSTAS_DE_ACESSO,
+        404: {"description": "Condomínio ou encomenda não encontrados"},
+        409: {"description": "Encomenda já retirada, ou ninguém a avisar"},
+        429: {"description": "Reenvio cedo demais; veja o cabeçalho Retry-After"},
+    },
+)
+def reenviar_aviso(
+    condominio_id: int,
+    encomenda_id: int,
+    apenas_quem_falta: bool = True,
+    db: Session = Depends(get_db),
+    enviador: EnviadorDeMensagens = Depends(obter_enviador),
+):
+    """Reenvia o aviso aos moradores de uma encomenda aberta.
+
+    Por padrão, avisa só quem ainda não recebeu nenhuma mensagem ("tentar de
+    novo"). Com ?apenas_quem_falta=false, avisa todos de novo, respeitando um
+    intervalo mínimo entre os avisos e o limite de avisos por morador.
+    """
+    return service_reenvio.reenviar_aviso(
+        db, condominio_id, encomenda_id, apenas_quem_falta, enviador
     )
