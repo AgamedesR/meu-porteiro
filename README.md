@@ -55,6 +55,7 @@ Todas, exceto o login, exigem o token (`Authorization: Bearer <token>`). A docum
 | `POST` e `GET /condominios/{id}/encomendas` | Registra e lista encomendas |
 | `GET /condominios/{id}/encomendas/codigo/{codigo}` | Confere a encomenda de um código |
 | `POST /condominios/{id}/encomendas/codigo/{codigo}/retirada` | Confirma a retirada |
+| `POST /condominios/{id}/encomendas/{encomenda_id}/avisos` | Reenvia o aviso aos moradores |
 
 ## Tecnologias
 
@@ -216,6 +217,7 @@ Cada rota segue o caminho `router → service → model`: o router recebe a requ
 - [x] Mockups da tela do porteiro e validação no prédio
 - [ ] Tela do porteiro (PWA)
 - [x] Aviso aos moradores (Simulado)
+- [x] Reenvio do aviso aos moradores
 - [ ] Aviso aos moradores (Whatsapp)
 - [ ] Relatório em PDF
 - [ ] PostgreSQL, Docker e deploy
