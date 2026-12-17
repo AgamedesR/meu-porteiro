@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     # entrada simulada. Desligado por padrão, para um servidor esquecido sem
     # essa configuração nunca fingir que avisou os moradores
     simulador_ativo: bool = False
+    # Endereço e senha do gateway de WhatsApp, o serviço que mantém a sessão do
+    # número. Vazio quer dizer "sem gateway"
+    whatsapp_gateway_url: str = ""
+    whatsapp_gateway_token: str = ""
     model_config = SettingsConfigDict(env_file=".env")
 
 

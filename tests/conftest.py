@@ -13,6 +13,9 @@ os.environ.setdefault(
 )
 os.environ.setdefault("SIMULADOR_ATIVO", "true")
 
+os.environ.setdefault("WHATSAPP_GATEWAY_URL", "")
+os.environ.setdefault("WHATSAPP_GATEWAY_TOKEN", "")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
