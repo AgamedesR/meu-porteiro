@@ -106,6 +106,8 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | `SECRET_KEY` | Assina os tokens de login. Mínimo de 32 caracteres, e o sistema não inicia sem ela |
 | `TOKEN_EXPIRA_EM_MINUTOS` | Duração do login (padrão: 480, um turno de 8 horas) |
 | `SIMULADOR_ATIVO` | Só para desenvolvimento: finge o envio de WhatsApp e liga a caixa de entrada simulada. Em produção, deixe false. |
+| `WHATSAPP_GATEWAY_URL` | Endereço e senha do gateway de WhatsApp; vazio = sem gateway |
+| `WHATSAPP_GATEWAY_TOKEN` | Endereço e senha do gateway de WhatsApp; vazio = sem gateway |
 
 O `.env` guarda segredos e **não vai para o Git**. No Linux ou macOS, use `cp .env.example .env`.
 
